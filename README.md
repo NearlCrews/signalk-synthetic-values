@@ -119,7 +119,7 @@ In the Signal K admin UI, open **Apps and Plugins, then Configuration** and find
 
 Once enabled, the plugin replaces the raw JSON form with a purpose-built configuration panel. The panel shows a live list of every Signal K path the plugin has seen with two or more distinct sources. Each row displays the path name, source count, a kind badge, and the source names as chips. Combinable values are classified as scalar, angular, attitude, or position; unsupported values show as other, and configured paths awaiting live data show as unknown.
 
-The panel bundles `signalk-nearlcrews-ui` 0.14.1 for accessible controls, shared
+The panel bundles `signalk-nearlcrews-ui` 0.14.2 for accessible controls, shared
 marine theming, and isolated styles. Match Admin follows a host theme when one
 is published and otherwise stays Light to match the current Signal K Admin
 shell. Match device explicitly follows the operating-system preference. Light,
@@ -198,7 +198,7 @@ with the rate whichever editor cleared it.
 | ------ | ------- | ----------- |
 | `path` | required | The Signal K path to combine. |
 | `method` | `median` | Combining method: `median`, `trimmedMean`, or `mean`. For angular paths and position longitudes, `mean` uses the circular mean; `median` and `trimmedMean` use the circular medoid (the reading closest to the others). |
-| `trimFraction` | `0.25` | Fraction in the range `[0, 0.5)` trimmed from each end when using `trimmedMean`. The count trimmed from each end is `floor(N * trimFraction)`, so small sets may remain untrimmed. Applies to scalar paths and to the latitude half of a position. Angular and attitude paths, and the longitude half of a position, use the circular medoid for both `median` and `trimmedMean`, so `trimFraction` has no effect there. |
+| `trimFraction` | `0.25` | Fraction in the range `[0, 0.5)` trimmed from each end when using `trimmedMean`. The count trimmed from each end is `floor(N * trimFraction)`, so small sets may remain untrimmed. Applies to scalar paths and to the latitude and altitude of a position. Angular and attitude paths, and the longitude half of a position, use the circular medoid for both `median` and `trimmedMean`, so `trimFraction` has no effect there. |
 | `outlierRejection` | `true` | Reject whole-source outliers before combining. |
 | `madThreshold` | `3` | Sigma-equivalent multiplier for scaled-MAD outlier rejection when N is 4 or more. Must be greater than zero: zero rejects every reading with any spread at all and silences the path. Switch `outlierRejection` off to disable rejection. |
 | `rejectThreshold` | unset | Absolute rejection ceiling in kind units: meters for position, radians on the worst axis for angular and attitude, and value units for scalar. It applies alongside scaled MAD, and it keeps applying when `outlierRejection` is off, because it is a hard limit rather than a statistical one. It is the only rejection that works with two or three sources. |
@@ -246,7 +246,7 @@ Two things follow from that.
 - **Set `disagreeThreshold` on any path whose sensors are legitimately mounted
   apart**, such as a bow and a stern sounder that genuinely read differently. It
   says what spread is normal, it replaces this automatic check, and a breach of
-  it raises the higher `alert` state rather than the advisory `warn`.
+  it raises the higher `warn` state rather than the advisory `alert`.
 - **Set `rejectThreshold` to suppress rather than flag.** It is the only
   rejection that works below four sources, and once rejection leaves fewer than
   `minSources` agreeing readings the path diverges and publishes nothing.
@@ -260,12 +260,13 @@ chartplotter subscribed to `notifications.*` surfaces it.
 
 | State | When |
 | ----- | ---- |
-| `alert` | Sources diverge and nothing is being published, or the spread exceeds the `disagreeThreshold` you set. |
-| `warn` | No source is near the published value, outlier rejection dropped a sensor, only one of several sources is being used, the slew limit is holding the output back, or a path that was combining has run out of fresh sources. |
+| `warn` | Sources diverge and nothing is being published, or the spread exceeds the `disagreeThreshold` you set. |
+| `alert` | No source is near the published value, outlier rejection dropped a sensor, only one of several sources is being used, the slew limit is holding the output back, or a path that was combining has run out of fresh sources. |
 | `normal` | Combining normally. Sent only to clear a previous notification. |
 
-`method` is `["visual"]` for an alert and empty for a warning, so this plugin
-never asks the boat to make a sound. `alarm` and `emergency` are never used: a
+The states follow the Signal K severity order, in which `warn` ranks above
+`alert`. `method` is `["visual"]` for a warning and empty for an alert, so this
+plugin never asks the boat to make a sound. `alarm` and `emergency` are never used: a
 data-quality problem is not a vessel emergency, and taking the top of the scale
 for one teaches an operator to ignore the channel. Set `notifications` to
 `false` to switch the whole channel off.

@@ -32,11 +32,13 @@ CI layout: `ci.yml` runs the Node-independent gates and coverage once on Node
 the browser matrix, and the Signal K Admin job, which installs the packed
 tarball into Signal K 2.25.0 and latest and mounts the production panel in
 Chrome (`npm run test:integration`). `plugin-ci.yml` calls the official
-reusable workflow on Node 22 and 24 for pushes to `main`, pull requests, and a
-weekly run scheduled after every other one, because the registry reads only
-the newest 20 runs on a release commit. `workflow-security.yml` runs
-actionlint, zizmor, and the weekly full dependency audit. Add no other
-scheduled workflow.
+reusable workflow on Node 22, 24, and 26 for pushes to `main`, and on Node 22
+for pull requests. `workflow-security.yml` runs actionlint and zizmor.
+`weekly.yml` is the only workflow with a `schedule`: it runs the full
+dependency audit and calls `codeql.yml` and `workflow-security.yml`. GitHub
+switches off a scheduled workflow after 60 quiet days, pushes and pull requests
+included, so never add a `schedule` to another one. `publish.yml` uses npm
+trusted publishing and stores no token.
 
 Deterministic guards, each tested in `test/repo-guards.test.ts`. Update a
 guard in the same change as the file it guards.

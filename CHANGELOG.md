@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Confidence notifications follow the Signal K severity order, in which `warn`
+  ranks above `alert`; the two were the wrong way around. `warn` now covers a
+  suppressed value and a breach of the `disagreeThreshold` you set, and is the
+  one that requests the `visual` method. `alert` covers a rejected sensor, a
+  lone remaining source, a slew-limited output, a split sensor set, and a path
+  that has run out of fresh sources. If you filter on these states, swap them.
+
+### Added
+
+- The server's API documentation lists the `/api/detected` route.
+
+### Fixed
+
+- A combined position keeps its altitude. It is combined over the sources that
+  report one, so preferring the synthetic position no longer hides the altitude.
+- Stopping or restarting the plugin clears the notifications it raised, which
+  used to stay on the bus until the server restarted.
+- A configuration in which no path is usable shows as a plugin error rather than
+  as an ordinary status.
+
+### Internal
+
+- Dependency updates clear every advisory in the development tree, including
+  critical ones in Vite and cross-spawn.
+- Scheduled checks moved to one workflow, so a quiet spell in the repository no
+  longer switches off CodeQL, the workflow audit, or the plugin CI.
+- Releases publish through npm trusted publishing, with no stored token.
+
 <a id="v071"></a>
 
 ## [0.7.1] - 2026-10-17
