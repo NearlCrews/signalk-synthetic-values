@@ -32,29 +32,33 @@ try {
     path: 'assets/screenshots/00-admin-hero.png',
   });
 
-  await page.setViewportSize({ width: 1000, height: 1200 });
+  // The App Store asks for 1280 by 800. The remaining shots leave out the Admin
+  // navigation, so the panel gets the whole width.
   await page.locator('.sidebar, .plugin-list').evaluateAll((elements) => {
     for (const element of elements) element.style.display = 'none';
   });
   await page.locator('.config-column').evaluate((element) => {
     element.style.flex = '1 1 auto';
-    element.style.maxWidth = '800px';
+    element.style.maxWidth = '1120px';
     element.style.marginInline = 'auto';
   });
 
-  const panel = page.locator('[data-snui-root]');
-  await panel.screenshot({
-    animations: 'disabled',
-    path: 'assets/screenshots/01-config-panel.png',
-  });
+  const captureFrom = async (target, path) => {
+    await target.evaluate((element) => {
+      element.style.scrollMarginBlockStart = '16px';
+      element.scrollIntoView({ block: 'start' });
+    });
+    await page.mouse.move(0, 0);
+    await page.screenshot({ animations: 'disabled', caret: 'hide', path });
+  };
 
-  await page.getByText(/Detected but not recommended/).click();
-  await panel.screenshot({
-    animations: 'disabled',
-    path: 'assets/screenshots/02-not-recommended.png',
-  });
+  await captureFrom(page.locator('[data-snui-root]'), 'assets/screenshots/01-config-panel.png');
 
-  await page.getByText(/Detected but not recommended/).click();
+  const notRecommended = page.getByText(/Detected but not recommended/);
+  await notRecommended.click();
+  await captureFrom(notRecommended, 'assets/screenshots/02-not-recommended.png');
+
+  await notRecommended.click();
   const combinedRow = page.locator('[data-detected-path-row]', {
     hasText: 'navigation.speedOverGround',
   });
@@ -64,10 +68,7 @@ try {
   await combinedRow
     .getByRole('button', { name: 'Advanced settings for navigation.speedOverGround' })
     .click();
-  await panel.screenshot({
-    animations: 'disabled',
-    path: 'assets/screenshots/03-tune.png',
-  });
+  await captureFrom(combinedRow, 'assets/screenshots/03-tune.png');
 } finally {
   await browser?.close();
   await server.close();
