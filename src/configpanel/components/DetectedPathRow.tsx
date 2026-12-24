@@ -99,7 +99,7 @@ function TuneSection({
   return (
     <div className={styles.tune}>
       <CollapsibleSection
-        headingLevel={4}
+        headingLevel={3}
         mountStrategy="lazy-retain"
         open={open}
         onOpenChange={onOpenChange}
@@ -244,7 +244,6 @@ export const DetectedPathRow = memo(function DetectedPathRow({
   return (
     <Card
       accent={ROW_STATE_ACCENT[rowState]}
-      className={styles.row}
       density="flush"
       data-detected-path-row=""
       data-combined={optedIn ? 'true' : undefined}

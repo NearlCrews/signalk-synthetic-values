@@ -53,7 +53,12 @@ function alerts(page: Page): Locator {
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-fixture-ready', 'true');
-  await expect(page.getByRole('heading', { name: 'Synthetic Values' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Detected multi-source paths' })
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-snui-root]').getByRole('heading', { name: 'Synthetic Values' })
+  ).toHaveCount(0);
   await expect(page.getByText('navigation.headingTrue', { exact: true })).toBeVisible();
 });
 
@@ -288,9 +293,8 @@ test('marks a combined row with the shared card accent bar', async ({ page }) =>
 });
 
 test('keeps the plugin row overrides ahead of the scoped package styles', async ({ page }) => {
-  // The card ships a grid gap between its slots; the row draws its own dividers
-  // instead, so a zero gap here proves the doubled class still outranks the
-  // package rule inside its native CSS scope.
+  // The flush card keeps zero gap between its slots while the row's doubled
+  // header override supplies the inset ahead of the scoped package styles.
   const row = combinedRow(page);
   await expect(row).toHaveCSS('row-gap', '0px');
 
@@ -380,7 +384,7 @@ test('keeps the Combine all trigger mounted and restores focus after cancel', as
 test('moves focus to the detected-paths heading after Combine all completes', async ({ page }) => {
   await page.getByRole('button', { name: /Combine all/ }).click();
   await page.getByRole('button', { name: /^Combine \d+ paths?$/ }).click();
-  await expect(page.getByText('Detected multi-source paths').locator('..')).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Detected multi-source paths' })).toBeFocused();
 });
 
 test('announces an unchanged manual refresh', async ({ page }) => {
@@ -452,7 +456,7 @@ test('dismisses the priority reminder into the detected-paths heading', async ({
     .getByRole('region', { name: 'Set source priority to use combined values' })
     .getByRole('button', { name: 'Dismiss' })
     .click();
-  await expect(page.getByText('Detected multi-source paths').locator('..')).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Detected multi-source paths' })).toBeFocused();
 });
 
 test('has no Axe findings or horizontal overflow at 320 pixels', async ({ page }) => {

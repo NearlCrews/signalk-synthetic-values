@@ -1,12 +1,14 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { createHostShareScope, loadPanelRemote } from 'signalk-nearlcrews-ui/host-harness';
 import { NON_NUMERIC_ADVISORY } from '../../src/combinability.js';
 import {
   DEFAULT_EMIT_INTERVAL_MS,
   DEFAULT_MAX_SOURCES_PER_PATH,
   DEFAULT_MIN_SOURCES,
   DEFAULT_STALENESS_MS,
+  PLUGIN_ID,
 } from '../../src/config.js';
 import type { DetectedRow } from '../../src/detected.js';
 
@@ -19,37 +21,6 @@ interface PanelConfiguration {
   maxSourcesPerPath: number;
   paths: Array<Record<string, unknown> & { path: string }>;
   futureFixtureSetting?: { enabled: boolean };
-}
-
-interface PanelProps {
-  configuration?: Partial<PanelConfiguration>;
-  save: (configuration: PanelConfiguration) => void;
-}
-
-interface RemoteContainer {
-  get(module: string): Promise<() => { default: React.ComponentType<PanelProps> }>;
-  init(scope: ShareScope): Promise<void> | void;
-}
-
-interface ShareScope {
-  readonly react: Record<
-    string,
-    {
-      readonly eager: boolean;
-      readonly from: string;
-      readonly get: () => Promise<() => typeof React>;
-      readonly loaded: boolean;
-    }
-  >;
-  readonly 'react-dom': Record<
-    string,
-    {
-      readonly eager: boolean;
-      readonly from: string;
-      readonly get: () => Promise<() => typeof ReactDOM>;
-      readonly loaded: boolean;
-    }
-  >;
 }
 
 const parameters = new URLSearchParams(window.location.search);
@@ -145,29 +116,15 @@ window.fetch = async (input): Promise<Response> => {
   return jsonResponse({ error: `Unhandled fixture request: ${url.pathname}` }, 404);
 };
 
-const shareScope: ShareScope = {
-  react: {
-    [React.version]: {
-      eager: true,
-      from: 'synthetic-values-browser-fixture',
-      get: () => Promise.resolve(() => React),
-      loaded: true,
-    },
-  },
-  'react-dom': {
-    [ReactDOM.version]: {
-      eager: true,
-      from: 'synthetic-values-browser-fixture',
-      get: () => Promise.resolve(() => ReactDOM),
-      loaded: true,
-    },
-  },
-};
-
 try {
-  const container = (await import(/* @vite-ignore */ __REMOTE_URL__)) as RemoteContainer;
-  await container.init(shareScope);
+  const container = await loadPanelRemote({
+    packageName: PLUGIN_ID,
+    type: 'module',
+    url: __REMOTE_URL__,
+  });
+  await container.init(createHostShareScope(React, ReactDOM));
   const factory = await container.get('./PluginConfigurationPanel');
+  if (!factory) throw new Error('Remote did not expose ./PluginConfigurationPanel.');
   const Panel = factory().default;
   const rootElement = document.querySelector('#root');
   if (!(rootElement instanceof HTMLElement)) throw new Error('Fixture root is missing.');
@@ -187,7 +144,7 @@ try {
     );
     const saveAttempts = React.useRef(0);
 
-    const save = (nextConfiguration: PanelConfiguration): void => {
+    const save = (nextConfiguration: unknown): void => {
       saveAttempts.current += 1;
       document.body.dataset.saveAttemptCount = String(saveAttempts.current);
       if (failFirstSave && saveAttempts.current === 1) {
@@ -195,10 +152,10 @@ try {
       }
       document.body.dataset.saveCount = String(Number(document.body.dataset.saveCount ?? 0) + 1);
       document.body.dataset.savedConfiguration = JSON.stringify(nextConfiguration);
-      setConfiguration(nextConfiguration);
+      setConfiguration(nextConfiguration as PanelConfiguration);
     };
 
-    return <Panel {...(configuration === undefined ? {} : { configuration })} save={save} />;
+    return <Panel configuration={configuration} save={save} />;
   }
 
   createRoot(rootElement).render(

@@ -13,7 +13,7 @@ import { detectedRow, inShell } from './helpers.js';
 
 // The list announces through the shell's live regions, and the panel root holds
 // one stable heading ref, so every case mounts it the same way.
-const headingRef = createRef<HTMLSpanElement>();
+const headingRef = createRef<HTMLHeadingElement>();
 
 type ListProps = Omit<DetectedPathListProps, 'headingRef' | 'pollingSince'> &
   Partial<Pick<DetectedPathListProps, 'headingRef' | 'pollingSince'>>;

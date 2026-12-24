@@ -292,7 +292,7 @@ describe('PerPathSettings', () => {
     );
     fireEvent.click(getByText(/advanced/i));
     const staleness = getByLabelText('Staleness timeout');
-    expect(staleness).toHaveAccessibleDescription(/ms/);
+    expect(staleness).toHaveAccessibleDescription(/milliseconds/);
   });
 
   it('clearing minSources emits { minSources: undefined } to signal key removal', () => {

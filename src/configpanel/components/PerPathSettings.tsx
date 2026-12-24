@@ -5,9 +5,11 @@ import {
   CollapsibleSection,
   formatCount,
   LabeledField,
+  type NamedUnit,
   NumberField,
   Select,
   Stack,
+  type UnitContent,
   VisuallyHidden,
 } from 'signalk-nearlcrews-ui';
 import { BOUNDS, type NumberBounds } from '../../bounds.js';
@@ -143,7 +145,7 @@ export function PerPathSettings({ row, config, onChange, idPrefix }: Props): Rea
       ) : null}
 
       <CollapsibleSection
-        headingLevel={5}
+        headingLevel={4}
         mountStrategy="lazy-retain"
         open={advancedOpen}
         onOpenChange={setAdvancedOpen}
@@ -176,7 +178,7 @@ interface BoundedNumberFieldProps {
   value: number | undefined;
   placeholder: string;
   bounds: NumberBounds;
-  unit?: string | undefined;
+  unit?: UnitContent | undefined;
   /** A tighter maximum than the bound's own, known only at run time. */
   max?: number | undefined;
   onValueChange: (next: number | undefined) => void;
@@ -220,7 +222,7 @@ interface PatchNumberFieldProps {
   value: number | undefined;
   placeholder: string;
   fieldKey: NumericKey;
-  unit?: string | undefined;
+  unit?: UnitContent | undefined;
   max?: number | undefined;
   onChange: (patch: RawPathConfigPatch) => void;
 }
@@ -269,6 +271,8 @@ function JumpRateField({
 // 1.5707963267948966. A test pins DEFAULT_ANGULAR_SPREAD_THRESHOLD to pi/2, so
 // a changed constant fails there instead of leaving this naming a stale value.
 const ANGULAR_SPREAD_PLACEHOLDER = 'default: \u03c0/2';
+
+const MILLISECONDS: NamedUnit = { symbol: 'ms', name: 'milliseconds' };
 
 interface AdvancedFieldsProps {
   config: RawPathConfig;
@@ -338,7 +342,7 @@ function AdvancedFields({ config, onChange, idPrefix }: AdvancedFieldsProps): Re
       />
       <PatchNumberField
         label="Staleness timeout"
-        unit="ms"
+        unit={MILLISECONDS}
         value={config.stalenessTimeoutMs}
         placeholder={`default: ${defaults.stalenessTimeoutMs}`}
         fieldKey="stalenessTimeoutMs"
@@ -346,7 +350,7 @@ function AdvancedFields({ config, onChange, idPrefix }: AdvancedFieldsProps): Re
       />
       <PatchNumberField
         label="Emit min interval"
-        unit="ms"
+        unit={MILLISECONDS}
         value={config.emitMinIntervalMs}
         placeholder={`default: ${defaults.emitMinIntervalMs}`}
         fieldKey="emitMinIntervalMs"

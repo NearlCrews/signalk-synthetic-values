@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, PanelShell, useUnsavedChangesGuard } from 'signalk-nearlcrews-ui';
+import { Banner, PanelShell, useResetDrafts, useUnsavedChangesGuard } from 'signalk-nearlcrews-ui';
 import { SaveActionBar } from 'signalk-nearlcrews-ui/composites';
 import type { PluginOptions, RawPathConfig, RawPathConfigPatch } from '../config.js';
 import { jsonEqual } from './api-base.js';
@@ -55,13 +55,13 @@ interface QueuedRequest {
  * Composition root for the synthetic-values config panel.
  *
  * Mounts inside the Signal K admin UI. PanelShell owns the browser preflight,
- * shared theme and component styling, the title, and the error boundary. The
- * body wires the form-state hook (usePanelConfig) to the live-detection hook
+ * shared theme and component styling, and the error boundary. The body wires
+ * the form-state hook (usePanelConfig) to the live-detection hook
  * (useDetected), and it mounts only on a supported browser so an unsupported
  * one shows the notice without starting the detection poll.
  */
 const PluginConfigurationPanel: React.FC<Props> = (props) => (
-  <PanelShell title="Synthetic Values" themeToggle="end">
+  <PanelShell themeToggle="end">
     <PanelBody {...props} />
   </PanelShell>
 );
@@ -129,6 +129,7 @@ const PanelBody: React.FC<Props> = ({ configuration, save }) => {
   // each such comparison grows with the number of combined paths.
   const [dirty, setDirty] = useState(false);
   useUnsavedChangesGuard(dirty);
+  const resetDrafts = useResetDrafts();
 
   const cancelTimer = useCallback((): void => {
     if (saveTimerRef.current !== null) {
@@ -260,9 +261,10 @@ const PanelBody: React.FC<Props> = ({ configuration, save }) => {
     clearQueued();
     optionsRef.current = requestedOptionsRef.current;
     replaceOptions(requestedOptionsRef.current);
+    resetDrafts();
     setDirty(false);
     setSaveReport((prev) => ({ ...prev, failure: null, canceledByHost: false }));
-  }, [clearQueued, replaceOptions]);
+  }, [clearQueued, replaceOptions, resetDrafts]);
 
   // Every edit computes its next snapshot synchronously and advances the ref at
   // once, so a second action dispatched before React re-renders builds on this
@@ -313,7 +315,7 @@ const PanelBody: React.FC<Props> = ({ configuration, save }) => {
       }),
     [defaultMinSources, defaultStalenessTimeoutMs, defaultEmitMinIntervalMs, maxSourcesPerPath]
   );
-  const detectedHeadingRef = useRef<HTMLSpanElement>(null);
+  const detectedHeadingRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <PanelDefaultsContext.Provider value={panelDefaults}>

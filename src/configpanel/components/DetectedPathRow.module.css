@@ -4,13 +4,6 @@
  * test/configpanel/styles.test.ts for why single-class rules lose.
  */
 
-/* The row draws its own section dividers, so the card grid gap is zero. The
-   combined state cue is the card's own `accent` bar, which the row does not
-   restyle. */
-.row.row {
-  gap: 0;
-}
-
 .header.header {
   min-height: var(--snui-control-min-height);
   padding: var(--snui-space-2) var(--snui-space-3);
@@ -56,12 +49,9 @@
 }
 
 /*
- * `snui-panel` is the container name signalk-nearlcrews-ui sets on the panel
- * root, and 37.5rem is its narrow breakpoint. Neither is public API today, so
- * both are pinned here by hand: if the library renames the container or moves
- * the breakpoint, this block stops matching and the row silently reverts to
- * the wide layout. The 320-pixel reflow assertion in tests/browser/panel.spec.ts
- * is what would catch that.
+ * `snui-panel` (PANEL_CONTAINER_NAME) and `37.5rem` (CONTAINER_BREAKPOINT_NARROW)
+ * are public signalk-nearlcrews-ui layout API. CSS container queries cannot read
+ * custom properties, so the documented name and width are written inline here.
  */
 @container snui-panel (max-width: 37.5rem) {
   .path.path {

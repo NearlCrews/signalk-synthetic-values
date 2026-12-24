@@ -87,7 +87,10 @@ describe('PluginConfigurationPanel', () => {
     // configuration (nothing saved yet). The panel must not read paths off undefined.
     const mockSave = vi.fn();
     render(createElement(PluginConfigurationPanel, { configuration: undefined, save: mockSave }));
-    expect(screen.getByText('Synthetic Values')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Detected multi-source paths' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Synthetic Values' })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(availablePath)).toBeInTheDocument();
     });
@@ -97,7 +100,10 @@ describe('PluginConfigurationPanel', () => {
     // Some server versions pass an empty object rather than undefined.
     const mockSave = vi.fn();
     render(createElement(PluginConfigurationPanel, { configuration: {}, save: mockSave }));
-    expect(screen.getByText('Synthetic Values')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Detected multi-source paths' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Synthetic Values' })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(availablePath)).toBeInTheDocument();
     });
@@ -276,9 +282,7 @@ describe('PluginConfigurationPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => {
-      expect(
-        screen.getByText('Detected multi-source paths').closest('[tabindex="-1"]')
-      ).toHaveFocus();
+      expect(screen.getByRole('heading', { name: 'Detected multi-source paths' })).toHaveFocus();
     });
   });
 

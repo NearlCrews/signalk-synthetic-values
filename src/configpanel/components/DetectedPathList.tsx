@@ -154,7 +154,7 @@ function NotRecommendedGroup(props: RowListProps): React.ReactElement | null {
 
   return (
     <CollapsibleSection
-      headingLevel={4}
+      headingLevel={3}
       mountStrategy="lazy-retain"
       title={`Detected but not recommended (${props.rows.length})`}
       open={open}
@@ -214,7 +214,7 @@ function CombineAllBar({
 export interface DetectedPathListProps {
   detected: DetectedRow[];
   configByPath: Map<string, RawPathConfig>;
-  headingRef: React.RefObject<HTMLSpanElement | null>;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
   onAdd: (path: string) => void;
   onAddAll: (rows: DetectedRow[]) => void;
   onRemove: (path: string) => void;
@@ -297,9 +297,9 @@ export function DetectedPathList({
   }, [rows, configByPath]);
 
   const totalCount = detected.length;
-  // Retry lives inside the error banner, and a successful refresh unmounts the
-  // banner with the pressed button inside it. Send focus to the section heading
-  // the way the Combine all confirmation does, so it never lands on the body.
+  // Track whether the refresh is recovering from an error so the announcement
+  // distinguishes loading from a routine refresh; Banner.dismissFocusRef moves
+  // focus back to the section heading when the error banner unmounts.
   const errorRef = useRef(error);
   errorRef.current = error;
   const handleRefresh = useCallback((): void => {
@@ -308,11 +308,8 @@ export function DetectedPathList({
     void onRefresh().then((succeeded) => {
       if (!succeeded) return;
       announce(hadError ? 'Detected paths loaded.' : 'Detected paths refreshed.');
-      if (hadError) {
-        queueMicrotask(() => headingRef.current?.focus());
-      }
     });
-  }, [announce, headingRef, onRefresh]);
+  }, [announce, onRefresh]);
 
   useEffect(() => {
     if (prevCountRef.current !== null && prevCountRef.current !== totalCount) {
@@ -323,7 +320,6 @@ export function DetectedPathList({
 
   return (
     <Section
-      headingLevel={3}
       actions={
         <HeaderActions
           lastChecked={lastChecked}
@@ -332,12 +328,9 @@ export function DetectedPathList({
           onRefresh={handleRefresh}
         />
       }
-      title={
-        <span ref={headingRef} className={styles.heading} tabIndex={-1}>
-          <FunnelIcon />
-          <span>Detected multi-source paths</span>
-        </span>
-      }
+      headingRef={headingRef}
+      leading={<FunnelIcon />}
+      title="Detected multi-source paths"
     >
       {error !== null ? (
         <Banner
@@ -346,6 +339,7 @@ export function DetectedPathList({
               Retry
             </Button>
           }
+          dismissFocusRef={headingRef}
           live="assertive"
           tone="danger"
         >
