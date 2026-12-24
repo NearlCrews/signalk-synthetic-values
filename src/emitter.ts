@@ -6,26 +6,27 @@ export interface EmitApp {
 }
 
 /**
- * Signal K notification states this plugin uses. `alert` says the published
- * value cannot be trusted, `warn` says the plugin is degraded but still
- * producing, and `normal` clears a previous one. `alarm` and `emergency` are
+ * Signal K notification states this plugin uses, in the order the
+ * specification ranks them. `normal` clears a previous one, `alert` says the
+ * plugin is degraded but still producing, and `warn`, the higher of the two,
+ * says the published value cannot be trusted. `alarm` and `emergency` are
  * deliberately never used: a data-quality problem is not a vessel emergency,
  * and taking the top of the scale for one would train an operator to ignore it.
  */
-export type NotificationState = 'normal' | 'warn' | 'alert';
+export type NotificationState = 'normal' | 'alert' | 'warn';
 
-// Notification delivery per state. An alert is worth showing on a plotter; a
-// warning stays discoverable in the notifications tree without interrupting.
+// Notification delivery per state. A warning is worth showing on a chartplotter;
+// an alert stays discoverable in the notifications tree without interrupting.
 // `sound` is never requested, so this plugin cannot make the boat beep.
 const METHODS: Record<NotificationState, string[]> = {
   normal: [],
-  warn: [],
-  alert: ['visual'],
+  alert: [],
+  warn: ['visual'],
 };
 
 export class Emitter {
   private lastEmit = new Map<string, number>();
-  private lastNotification = new Map<string, string>();
+  private lastNotification = new Map<string, { state: NotificationState; message: string }>();
 
   constructor(
     private app: EmitApp,
@@ -59,11 +60,10 @@ export class Emitter {
    * `normal` that was never preceded by anything is not sent at all.
    */
   notify(path: string, state: NotificationState, message: string): void {
-    const key = `${state}|${message}`;
     const previous = this.lastNotification.get(path);
-    if (previous === key) return;
     if (previous === undefined && state === 'normal') return;
-    this.lastNotification.set(path, key);
+    if (previous?.state === state && previous.message === message) return;
+    this.lastNotification.set(path, { state, message });
     this.app.handleMessage(this.pluginId, {
       updates: [
         {
@@ -77,6 +77,17 @@ export class Emitter {
         },
       ],
     });
+  }
+
+  /**
+   * Clear every notification still standing. A stopped plugin publishes nothing
+   * further, so whatever it leaves behind stays on the bus until the server
+   * restarts.
+   */
+  clearNotifications(message: string): void {
+    for (const [path, { state }] of this.lastNotification) {
+      if (state !== 'normal') this.notify(path, 'normal', message);
+    }
   }
 
   reset(): void {

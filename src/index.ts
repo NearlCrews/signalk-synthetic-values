@@ -24,6 +24,7 @@ import { type DetectedPath, Discovery } from './discovery';
 import { Emitter } from './emitter';
 import { isRecord } from './guards';
 import { distance, type Kind, type SampleValue } from './metrics';
+import { OPEN_API_DOCUMENT } from './openApi';
 import {
   type Classification,
   classify,
@@ -203,6 +204,9 @@ export default function createPlugin(app: ServerAPI): Plugin {
   // only when something it reads changes, and published only when the text
   // changes, so the status bar does not flash through per-path messages.
   let lastStatus = '';
+  // Set when the configuration names paths but none of them can be used, which
+  // is a fault the operator has to fix rather than a state to wait out.
+  let configUnusable = false;
   let availabilitySweep: ReturnType<typeof setInterval> | undefined;
   const skipped: SkippedPath[] = [];
 
@@ -218,7 +222,8 @@ export default function createPlugin(app: ServerAPI): Plugin {
     const next = aggregateStatus(paths.values(), detectedCount, skipped, review);
     if (next !== lastStatus) {
       lastStatus = next;
-      app.setPluginStatus(next);
+      if (configUnusable) app.setPluginError(next);
+      else app.setPluginStatus(next);
     }
   }
 
@@ -265,6 +270,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
     unrecognizedAngles.clear();
     skipped.length = 0;
     lastStatus = '';
+    configUnusable = false;
   }
 
   /**
@@ -707,6 +713,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
       registry.setMaxSourcesPerPath(config.maxSourcesPerPath);
       discovery.setMaxSourcesPerPath(config.maxSourcesPerPath);
       paths = new Map(config.paths.map((cfg) => [cfg.path, newPathRuntime(cfg)]));
+      configUnusable = errors.length > 0 && paths.size === 0;
       selfContext = app.selfContext ?? 'vessels.self';
       // Errors drop the path entry, so they surface in the status bar as
       // skipped. Advisories describe a path that still combines normally, so
@@ -746,8 +753,11 @@ export default function createPlugin(app: ServerAPI): Plugin {
 
     stop() {
       generation++;
+      emitter.clearNotifications('Synthetic Values stopped.');
       resetRuntimeState();
     },
+
+    getOpenApi: () => OPEN_API_DOCUMENT,
 
     registerWithRouter(router) {
       router.get('/api/detected', (_req: unknown, res: RouterResponse) => {

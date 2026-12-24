@@ -125,6 +125,8 @@ function stepPosition(a: LatLon, b: LatLon, maxStep: number): LatLon {
   return {
     latitude: toDegrees(steppedLat),
     longitude: wrapLongitude(toDegrees(steppedLon)),
+    // The limit is a horizontal rate, so the altitude is not held back by it.
+    ...(b.altitude === undefined ? {} : { altitude: b.altitude }),
   };
 }
 

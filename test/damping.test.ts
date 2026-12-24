@@ -148,6 +148,16 @@ describe('applySlew', () => {
     expect(result.latitude).toBeLessThan(10);
     expect(result.longitude).toBeCloseTo(0, 6);
   });
+  it('position slew carries the target altitude, which the limit does not measure', () => {
+    const from = { latitude: 0, longitude: 0, altitude: 2 };
+    const st = applySlew('position', undefined, from, 0, 1).state;
+    const r = applySlew('position', st, { latitude: 1, longitude: 0, altitude: 3 }, 1000, 100);
+    expect(r.clamped).toBe(true);
+    expect((r.value as { altitude?: number }).altitude).toBe(3);
+    const flat = applySlew('position', st, { latitude: 1, longitude: 0 }, 1000, 100);
+    expect(flat.value).not.toHaveProperty('altitude');
+  });
+
   it('position slew crosses the antimeridian the short way', () => {
     const a: LatLon = { latitude: 0, longitude: 179.9 };
     const b: LatLon = { latitude: 0, longitude: -179.9 }; // 0.2 deg east across the line

@@ -269,6 +269,33 @@ describe('combine position', () => {
     );
     expect((r.value as { longitude: number }).longitude).toBeCloseTo(20, 9);
   });
+  it('combines the altitudes of the sources that report one', () => {
+    const r = combine(
+      [
+        s('a', { latitude: 10, longitude: 20, altitude: 4 }),
+        s('b', { latitude: 10, longitude: 20 }),
+        s('c', { latitude: 10, longitude: 20, altitude: 6 }),
+      ],
+      { ...base, kind: 'position', method: 'mean' }
+    );
+    expect(r.value).toEqual({ latitude: 10, longitude: 20, altitude: 5 });
+  });
+
+  it('keeps altitude on the median path and leaves it out when no source reports one', () => {
+    const at = (altitude?: number): LatLon => ({
+      latitude: 10,
+      longitude: 20,
+      ...(altitude === undefined ? {} : { altitude }),
+    });
+    const withAltitude = combine([s('a', at(1)), s('b', at(2)), s('c', at(9))], {
+      ...base,
+      kind: 'position',
+    });
+    expect(withAltitude.value).toEqual({ latitude: 10, longitude: 20, altitude: 2 });
+    const invalid = combine([s('a', at(Number.NaN)), s('b', at())], { ...base, kind: 'position' });
+    expect(invalid.value).toEqual({ latitude: 10, longitude: 20 });
+  });
+
   it('rejects a far position whole-source and lands on the cluster', () => {
     const r = combine(
       [

@@ -85,7 +85,7 @@ describe('Emitter notifications', () => {
     const a = app();
     new Emitter(a, 'sv', fakeClock(0)).notify(
       'environment.depth.belowKeel',
-      'alert',
+      'warn',
       'Sources diverge.'
     );
     expect(sentDelta(a)).toEqual({
@@ -95,7 +95,7 @@ describe('Emitter notifications', () => {
           values: [
             {
               path: 'notifications.environment.depth.belowKeel',
-              value: { state: 'alert', method: ['visual'], message: 'Sources diverge.' },
+              value: { state: 'warn', method: ['visual'], message: 'Sources diverge.' },
             },
           ],
         },
@@ -128,6 +128,23 @@ describe('Emitter notifications', () => {
     const a = app();
     new Emitter(a, 'sv', fakeClock(0)).notify('p', 'normal', 'Combining normally.');
     expect(calls(a)).toBe(0);
+  });
+
+  it('clears every standing notification and nothing else', () => {
+    const a = app();
+    const e = new Emitter(a, 'sv', fakeClock(0));
+    e.notify('flagged', 'warn', 'Sources diverge.');
+    e.notify('recovered', 'alert', 'Degraded.');
+    e.notify('recovered', 'normal', 'Combining normally.');
+    const before = calls(a);
+    e.clearNotifications('No longer combining this path.');
+    expect(calls(a)).toBe(before + 1);
+    expect(sentDelta(a, before).updates[0].values[0]).toEqual({
+      path: 'notifications.flagged',
+      value: { state: 'normal', method: [], message: 'No longer combining this path.' },
+    });
+    e.clearNotifications('No longer combining this path.');
+    expect(calls(a)).toBe(before + 1);
   });
 
   it('reset forgets what was published, so a restart re-announces', () => {

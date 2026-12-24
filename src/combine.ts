@@ -2,6 +2,7 @@ import { BOUNDS, inBounds } from './bounds';
 import type { Attitude, Kind, LatLon, SampleValue } from './metrics';
 import {
   ATTITUDE_COMPONENTS,
+  altitudesOf,
   angularDistance,
   componentValues,
   distance,
@@ -23,13 +24,7 @@ export type CombineMethod = (typeof COMBINE_METHODS)[number];
 // exhaustive switch over a combine() result is not asked to handle a case the
 // combiner cannot produce.
 export type Outcome =
-  | 'ok'
-  | 'singleSource'
-  | 'belowMin'
-  | 'allStale'
-  | 'diverged'
-  | 'disagree'
-  | 'skipped';
+  'ok' | 'singleSource' | 'belowMin' | 'allStale' | 'diverged' | 'disagree' | 'skipped';
 
 export interface Sample {
   sourceRef: string;
@@ -232,9 +227,15 @@ function lonCircularMedoid(lons: number[]): number {
 // case a vessel cannot reach.
 export function robustCenter(kind: Kind, values: SampleValue[]): SampleValue {
   if (kind === 'position') {
-    const lats = (values as LatLon[]).map((v) => v.latitude);
-    const lons = (values as LatLon[]).map((v) => v.longitude);
-    return { latitude: median(lats), longitude: lonCircularMedoid(lons) };
+    const positions = values as LatLon[];
+    const lats = positions.map((v) => v.latitude);
+    const lons = positions.map((v) => v.longitude);
+    const altitudes = altitudesOf(positions);
+    return {
+      latitude: median(lats),
+      longitude: lonCircularMedoid(lons),
+      ...(altitudes.length > 0 ? { altitude: median(altitudes) } : {}),
+    };
   }
   if (kind === 'angular') {
     return circularMedoid(values as number[]);
@@ -375,12 +376,18 @@ function combinePosition(values: SampleValue[], opts: CombineOptions): LatLon {
   const positions = values as LatLon[];
   const latitudes = positions.map((position) => position.latitude);
   const longitudes = positions.map((position) => position.longitude);
+  const altitudes = altitudesOf(positions);
   return {
     latitude: linear(opts.method, latitudes, opts.trimFraction),
     // The circular medoid gives median and trimmedMean the same robust,
     // wrap-safe behavior used for angular paths. Mean still splits the
     // difference between sources.
     longitude: opts.method === 'mean' ? lonCircularMean(longitudes) : lonCircularMedoid(longitudes),
+    // Combined over the sources that report one, so a two-dimensional receiver
+    // does not take the altitude away from every consumer of the position.
+    ...(altitudes.length > 0
+      ? { altitude: linear(opts.method, altitudes, opts.trimFraction) }
+      : {}),
   };
 }
 

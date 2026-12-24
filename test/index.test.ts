@@ -322,6 +322,46 @@ describe('plugin integration', () => {
     }
   });
 
+  it('clears its standing notifications when it stops', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: 'p', disagreeThreshold: 1 }]);
+    h.fire(delta(h.app.selfContext, 'a', 'p', 2));
+    h.fire(delta(h.app.selfContext, 'b', 'p', 30));
+    expect(h.lastNotification('p')?.state).toBe('warn');
+    h.serverStop(plugin);
+    expect(h.lastNotification('p')?.state).toBe('normal');
+  });
+
+  it('reports an error when no configured path is usable', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: '' }]);
+    expect(h.app.setPluginError).toHaveBeenCalledTimes(1);
+    expect(h.app.setPluginStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps a plain status when at least one configured path is usable', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: '' }, { path: 'p' }]);
+    expect(h.app.setPluginError).not.toHaveBeenCalled();
+    expect(h.app.setPluginStatus).toHaveBeenCalled();
+  });
+
+  it('documents every route it registers', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    const router = h.captureRouter(plugin);
+    const document = plugin.getOpenApi?.() as {
+      servers: { url: string }[];
+      paths: Record<string, { get?: unknown }>;
+    };
+    expect(document.servers[0]?.url).toBe(`/plugins/${PLUGIN_ID}`);
+    expect(Object.keys(document.paths)).toEqual([...router.routes.keys()]);
+    for (const operations of Object.values(document.paths)) expect(operations.get).toBeDefined();
+  });
+
   it('config advisories do not mark the path as skipped in the status line', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);
@@ -482,7 +522,7 @@ describe('plugin integration', () => {
     expect(h.app.setPluginStatus).toHaveBeenLastCalledWith(
       expect.stringContaining('held back by the slew limit')
     );
-    expect(h.lastNotification('p')?.state).toBe('warn');
+    expect(h.lastNotification('p')?.state).toBe('alert');
   });
 
   it('slewLimit: a step beyond the lag bound bypasses the limiter', () => {
@@ -813,20 +853,20 @@ describe('plugin: confidence reaches a consumer that only reads the value', () =
     }
     expect(h.emitted[h.emitted.length - 1]?.updates[0].values[0].value).toBe(16.05);
     const note = h.lastNotification(path);
-    expect(note?.state).toBe('warn');
+    expect(note?.state).toBe('alert');
     expect(note?.message).toContain('split into groups');
     expect(h.app.setPluginStatus).toHaveBeenLastCalledWith(
       expect.stringContaining('1 disagreeing')
     );
   });
 
-  it('alerts on an operator-set disagreement distance, which is a deliberate alarm', () => {
+  it('warns on an operator-set disagreement distance, which is a deliberate alarm', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);
     start(plugin, [{ path, disagreeThreshold: 1 }]);
     h.fire(delta(h.app.selfContext, 'a', path, 2));
     h.fire(delta(h.app.selfContext, 'b', path, 30));
-    expect(h.lastNotification(path)?.state).toBe('alert');
+    expect(h.lastNotification(path)?.state).toBe('warn');
   });
 
   it('announces a rejected sensor in the status line and a notification', () => {

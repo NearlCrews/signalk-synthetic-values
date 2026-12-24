@@ -10,6 +10,17 @@ export type DetectedKind = Kind | 'unknown';
 export interface LatLon {
   latitude: number;
   longitude: number;
+  /** Meters above sea level. Optional in Signal K, and reported by few receivers. */
+  altitude?: number;
+}
+
+/** The finite altitudes among a set of positions. Empty when no source reports one. */
+export function altitudesOf(positions: readonly LatLon[]): number[] {
+  const altitudes: number[] = [];
+  for (const { altitude } of positions) {
+    if (altitude !== undefined && Number.isFinite(altitude)) altitudes.push(altitude);
+  }
+  return altitudes;
 }
 
 export const ATTITUDE_COMPONENTS = ['roll', 'pitch', 'yaw'] as const;

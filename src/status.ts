@@ -106,10 +106,11 @@ export interface PathState {
 }
 
 /**
- * How much confidence the last cycle leaves in the published value. `alert`
- * means the value should not be trusted as published, `warn` means the plugin
- * is running degraded, and `normal` clears a previous notification. Undefined
- * means there is nothing worth saying on this channel.
+ * How much confidence the last cycle leaves in the published value. `warn`
+ * means the value should not be trusted as published, `alert`, one step lower
+ * on the Signal K scale, means the plugin is running degraded, and `normal`
+ * clears a previous notification. Undefined means there is nothing worth saying
+ * on this channel.
  *
  * `hasEmitted` is whether the path has published a value in this run: a path
  * that never started is a configuration matter, one that stopped is an event.
@@ -121,34 +122,34 @@ function confidence(
   switch (result.outcome) {
     case 'diverged':
       return {
-        state: 'alert',
+        state: 'warn',
         message: `Sources diverge, so no combined value is being published (${result.freshCount} fresh sources).`,
       };
     case 'disagree':
       // An operator-set disagreement distance is a deliberate alarm, so a
-      // breach of it alerts. The unit-free split test is a heuristic that
+      // breach of it warns. The unit-free split test is a heuristic that
       // cannot tell two sounders mounted a boat length apart from two that
-      // have failed, so it advises rather than alerts. Alerting on it would
-      // leave a permanent warning on a correctly configured vessel, which
-      // teaches an operator to ignore the channel.
+      // have failed, so it raises the lower `alert`. Warning on it would leave
+      // a permanent message on the chartplotter of a correctly configured
+      // vessel, which teaches an operator to ignore the channel.
       return result.unsupported
         ? {
-            state: 'warn',
+            state: 'alert',
             message: `Sources split into groups and the published value matches none of them (${sourceCount(result)}). Set a disagreement distance for this path to say how far apart is acceptable.`,
           }
         : {
-            state: 'alert',
+            state: 'warn',
             message: `Sources disagree by more than the configured distance, and the combined value is being published anyway (${sourceCount(result)}).`,
           };
     case 'slewLimited':
       return {
-        state: 'warn',
+        state: 'alert',
         message: 'The slew limit is holding the published value behind what the sources report.',
       };
     case 'singleSource':
       return result.freshCount > 1
         ? {
-            state: 'warn',
+            state: 'alert',
             message: `Only 1 of ${result.freshCount} sources is being used, so there is no redundancy.`,
           }
         : { state: 'normal', message: COMBINING_NORMALLY };
@@ -156,14 +157,14 @@ function confidence(
     case 'allStale':
       return hasEmitted
         ? {
-            state: 'warn',
+            state: 'alert',
             message: `Not enough fresh sources to combine (${result.freshCount} fresh), so the value has stopped updating.`,
           }
         : undefined;
     case 'ok':
       return result.rejectedSources.length > 0
         ? {
-            state: 'warn',
+            state: 'alert',
             message: `${result.rejectedSources.length} of ${result.freshCount} sources rejected as outliers; combining the remaining ${result.usedSources.length}.`,
           }
         : { state: 'normal', message: COMBINING_NORMALLY };
