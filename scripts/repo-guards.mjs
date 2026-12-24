@@ -188,21 +188,24 @@ export function findPushAuditJobs(workflow, runsAudit) {
     .map(([name]) => name);
 }
 
+/** Whether a workflow runs on a schedule. */
+export function hasSchedule(workflow) {
+  return /^ {2}schedule:/m.test(workflowParts(workflow).triggers);
+}
+
 /**
- * Reads a workflow's weekly cron schedules as minutes after midnight UTC on
- * their day of the week. A schedule that is not a plain weekly
- * `minute hour * * day` expression is reported as unreadable.
+ * Describes what is wrong with a workflow's concurrency settings, or returns
+ * undefined. A called workflow sees its caller's name in `github.workflow`, so
+ * a group built from it is the caller's own group and cancels the caller.
  */
-export function weeklySchedules(workflow) {
-  return [...workflow.matchAll(/^\s*-\s*cron:\s*['"]([^'"]+)['"]/gm)].map((match) => {
-    const fields = /^(\d+) (\d+) \* \* (\d)$/.exec(match[1]);
-    return fields === null
-      ? { cron: match[1], readable: false }
-      : {
-          cron: match[1],
-          readable: true,
-          day: Number(fields[3]),
-          minutes: Number(fields[2]) * 60 + Number(fields[1]),
-        };
-  });
+export function concurrencyProblem(workflow, cancels) {
+  const { triggers } = workflowParts(workflow);
+  const group = /^concurrency:\n(?: +#.*\n)* +group: *(.+)$/m.exec(triggers)?.[1];
+  if (group === undefined || !triggers.includes(`cancel-in-progress: ${cancels}`)) {
+    return `must declare concurrency with cancel-in-progress: ${cancels}.`;
+  }
+  if (/^ {2}workflow_call:/m.test(triggers) && group.includes('github.workflow')) {
+    return 'is called by another workflow, so its concurrency group must not use github.workflow.';
+  }
+  return undefined;
 }

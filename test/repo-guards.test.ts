@@ -1,11 +1,13 @@
+import { describe, expect, it } from 'vitest';
 import {
+  concurrencyProblem,
   findMissingPlaywrightEngines,
   findPushAuditJobs,
   findRelativeReadmeLinks,
   findStrictVersionShares,
+  hasSchedule,
   playwrightEngines,
   scriptsRunningPlaywright,
-  weeklySchedules,
   workflowParts,
 } from '../scripts/repo-guards.mjs';
 
@@ -268,24 +270,36 @@ describe('findPushAuditJobs', () => {
   });
 });
 
-describe('weeklySchedules', () => {
-  it('reads weekly crons as minutes after midnight on their weekday', () => {
-    const workflow = [
-      "    - cron: '31 6 * * 1'",
-      '    - cron: "0 8 * * 1"',
-      "- cron: '0 7 * * 1'",
-    ].join('\n');
-    expect(weeklySchedules(workflow)).toEqual([
-      { cron: '31 6 * * 1', readable: true, day: 1, minutes: 391 },
-      { cron: '0 8 * * 1', readable: true, day: 1, minutes: 480 },
-      { cron: '0 7 * * 1', readable: true, day: 1, minutes: 420 },
-    ]);
+describe('hasSchedule', () => {
+  it('finds a schedule trigger and ignores one that is only mentioned', () => {
+    expect(hasSchedule("on:\n  schedule:\n    - cron: '31 6 * * 1'\njobs:\n")).toBe(true);
+    expect(hasSchedule('# schedule: weekly\non:\n  push:\njobs:\n  schedule:\n')).toBe(false);
+  });
+});
+
+describe('concurrencyProblem', () => {
+  const workflow = (group: string, cancel: string, trigger = '  push:') =>
+    `on:\n${trigger}\nconcurrency:\n  group: ${group}\n  cancel-in-progress: ${cancel}\njobs:\n`;
+  const callerGroup = `\${{ github.workflow }}-\${{ github.ref }}`;
+
+  it('accepts a group with the expected cancel setting', () => {
+    expect(concurrencyProblem(workflow(callerGroup, 'true'), true)).toBeUndefined();
+    expect(concurrencyProblem(workflow('publish-v1', 'false'), false)).toBeUndefined();
   });
 
-  it('marks a schedule that is not a plain weekly expression as unreadable', () => {
-    expect(weeklySchedules("    - cron: '*/30 6 * * 1-5'")).toEqual([
-      { cron: '*/30 6 * * 1-5', readable: false },
-    ]);
-    expect(weeklySchedules('on:\n  push:\n')).toEqual([]);
+  it('reports a missing group and the wrong cancel setting', () => {
+    expect(concurrencyProblem('on:\n  push:\njobs:\n', true)).toContain('concurrency');
+    expect(concurrencyProblem(workflow('publish-v1', 'true'), false)).toContain(
+      'cancel-in-progress: false'
+    );
+  });
+
+  it('reports a called workflow whose group follows its caller', () => {
+    expect(concurrencyProblem(workflow(callerGroup, 'true', '  workflow_call:'), true)).toContain(
+      'github.workflow'
+    );
+    expect(
+      concurrencyProblem(workflow(`codeql-\${{ github.ref }}`, 'true', '  workflow_call:'), true)
+    ).toBeUndefined();
   });
 });

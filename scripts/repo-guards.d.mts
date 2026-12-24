@@ -33,8 +33,6 @@ export function workflowParts(workflow: string): WorkflowParts;
 
 export function findPushAuditJobs(workflow: string, runsAudit: RegExp): string[];
 
-export type WeeklySchedule =
-  | { cron: string; readable: true; day: number; minutes: number }
-  | { cron: string; readable: false };
+export function hasSchedule(workflow: string): boolean;
 
-export function weeklySchedules(workflow: string): WeeklySchedule[];
+export function concurrencyProblem(workflow: string, cancels: boolean): string | undefined;

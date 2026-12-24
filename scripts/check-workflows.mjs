@@ -1,11 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { tsImport } from 'tsx/esm/api';
 import {
+  concurrencyProblem,
   findMissingPlaywrightEngines,
   findPushAuditJobs,
+  hasSchedule,
   playwrightEngines,
   scriptsRunningPlaywright,
-  weeklySchedules,
   workflowParts,
 } from './repo-guards.mjs';
 
@@ -36,10 +37,8 @@ for (const path of workflowPaths) {
 // which must never stop halfway through a release.
 const publishPath = `${workflowDirectory}/publish.yml`;
 for (const [path, workflow] of workflows) {
-  const expected = path === publishPath ? 'false' : 'true';
-  if (!/^concurrency:/m.test(workflow) || !workflow.includes(`cancel-in-progress: ${expected}`)) {
-    failures.push(`${path} must declare concurrency with cancel-in-progress: ${expected}.`);
-  }
+  const problem = concurrencyProblem(workflow, path !== publishPath);
+  if (problem !== undefined) failures.push(`${path} ${problem}`);
 }
 
 // The full dependency audit includes development tools, so it runs on a weekly
@@ -50,49 +49,35 @@ for (const [path, workflow] of workflows) {
     failures.push(`${path} job ${job} runs audit:full on a push or pull request.`);
   }
 }
-const workflowSecurity = workflows.get(`${workflowDirectory}/workflow-security.yml`) ?? '';
-const auditJob = workflowParts(workflowSecurity).jobs.get('dependency-audit') ?? '';
-if (!auditJob.includes(`${npmPin} run audit:full`)) {
-  failures.push('workflow-security.yml must keep the scheduled dependency-audit job.');
-}
 
-// The plugin registry reads only the newest 20 runs on a release commit, so
-// every scheduled workflow adds runs that can push the plugin CI run out of
-// that window. Scheduling stays in this fixed set, and plugin CI runs last on
-// its weekday so a fresh run always sits inside the window.
-const scheduled = new Map(
-  [...workflows]
-    .map(([path, workflow]) => [path, weeklySchedules(workflow)])
-    .filter(([, schedules]) => schedules.length > 0)
-);
-const expectedScheduled = ['codeql.yml', 'plugin-ci.yml', 'workflow-security.yml'].map(
-  (name) => `${workflowDirectory}/${name}`
-);
-if ([...scheduled.keys()].sort().join() !== expectedScheduled.join()) {
-  failures.push(
-    `Only ${expectedScheduled.join(', ')} may run on a schedule, because each scheduled run on a release commit can evict its plugin CI run from the registry's newest 20.`
-  );
-}
-const pluginCiPath = `${workflowDirectory}/plugin-ci.yml`;
-for (const [path, schedules] of scheduled) {
-  for (const schedule of schedules.filter((entry) => !entry.readable)) {
+// GitHub switches off a workflow that has a schedule after 60 days without
+// activity, and a workflow that is switched off no longer runs on pushes or
+// pull requests either. Every scheduled job therefore lives in weekly.yml, which
+// calls the workflows that also need a repeat run on unchanged code.
+const weeklyPath = `${workflowDirectory}/weekly.yml`;
+const weekly = workflows.get(weeklyPath) ?? '';
+for (const [path, workflow] of workflows) {
+  if (hasSchedule(workflow) !== (path === weeklyPath)) {
     failures.push(
-      `${path} schedule ${schedule.cron} must be a plain weekly minute hour * * day cron.`
+      path === weeklyPath
+        ? `${path} must run on a schedule.`
+        : `${path} must not run on a schedule; add the job to weekly.yml.`
     );
   }
 }
-const pluginCiSchedules = (scheduled.get(pluginCiPath) ?? []).filter((entry) => entry.readable);
-for (const [path, schedules] of scheduled) {
-  if (path === pluginCiPath) continue;
-  for (const other of schedules.filter((entry) => entry.readable)) {
-    const later = pluginCiSchedules.some(
-      (own) => own.day === other.day && own.minutes > other.minutes
-    );
-    if (!later) {
-      failures.push(`plugin-ci.yml must run on a schedule later than ${path} (${other.cron}).`);
-    }
+if (/^ {2}(?:push|pull_request):/m.test(workflowParts(weekly).triggers)) {
+  failures.push('weekly.yml must not run on pushes or pull requests.');
+}
+for (const called of ['codeql.yml', 'workflow-security.yml']) {
+  if (!weekly.includes(`uses: ./${workflowDirectory}/${called}`)) {
+    failures.push(`weekly.yml must call ${called}.`);
   }
 }
+const auditJob = workflowParts(weekly).jobs.get('dependency-audit') ?? '';
+if (!auditJob.includes(`${npmPin} run audit:full`)) {
+  failures.push('weekly.yml must keep the dependency-audit job.');
+}
+const workflowSecurity = workflows.get(`${workflowDirectory}/workflow-security.yml`) ?? '';
 
 const ci = await readFile('.github/workflows/ci.yml', 'utf8');
 if (
@@ -138,9 +123,6 @@ const pluginCi = await readFile('.github/workflows/plugin-ci.yml', 'utf8');
 if (!pluginCi.includes('SignalK/signalk-server/.github/workflows/plugin-ci.yml@')) {
   failures.push('plugin-ci.yml must retain the official Signal K reusable workflow.');
 }
-if (pluginCiSchedules.length === 0) {
-  failures.push('plugin-ci.yml must run on a weekly schedule.');
-}
 // ci.yml already runs coverage and the Admin integration job, and the release
 // commit's main push run is the one the registry credits.
 for (const unexpected of [
@@ -184,8 +166,14 @@ for (const expected of [
   'RELEASE_GIT_HEAD="$(git rev-parse HEAD)"',
   'p.gitHead=process.env.RELEASE_GIT_HEAD',
   'PACKED_GIT_HEAD',
+  'id-token: write',
 ]) {
   if (!publish.includes(expected)) failures.push(`publish.yml must retain ${expected}.`);
+}
+// npm trusted publishing trades the job's OIDC token for a short-lived
+// credential. A stored token would be used instead of it.
+if (/NODE_AUTH_TOKEN|NPM_TOKEN/.test(publish)) {
+  failures.push('publish.yml must use npm trusted publishing, not a stored npm token.');
 }
 
 for (const expected of ['actionlint@v1.7.12', 'zizmor-action@']) {

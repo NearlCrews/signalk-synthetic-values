@@ -5,29 +5,35 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/**'
+      - '.github/dependabot.yml'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/**'
-  schedule:
-    - cron: '31 6 * * 1'
+      - '.github/dependabot.yml'
+  # weekly.yml calls this workflow, so newly reported action vulnerabilities
+  # reach unchanged workflows.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow sees its caller's name in github.workflow, so a group
+  # built from it would cancel the caller.
+  group: workflow-security-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   actionlint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
       - name: Check workflow syntax
@@ -39,34 +45,14 @@ jobs:
 
   zizmor:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Audit workflow security
-        uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482 # v0.6.4
-        with:
-          advanced-security: false
-          online-audits: false
-
-  # The full dependency audit includes development tools, so it runs on this
-  # workflow's weekly schedule or on demand rather than gating pushes and pull
-  # requests. It lives here, not in its own workflow, because the plugin
-  # registry reads only the newest 20 runs on a release commit and every extra
-  # scheduled workflow pushes the plugin CI run out of that window. The runtime
-  # audit the registry scores still gates every push in ci.yml, and
-  # npm run verify:release still runs this audit before a release.
-  dependency-audit:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - name: Audit workflow security
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          node-version: 22.22.2
-          package-manager-cache: false
-      - name: Audit the complete dependency tree
-        run: npx --yes npm@12.0.2 run audit:full
+          advanced-security: false
+          online-audits: true
+          version: 1.33.1

@@ -159,10 +159,14 @@ are green on that commit. The Admin job installs the packed plugin into fresh
 Signal K 2.25.0 and latest servers and mounts the panel in a real browser.
 
 The full dependency audit, which includes development tools, runs weekly in the
-Workflow Security workflow rather than on every push. The runtime audit stays a
-push and pull request gate. Plugin CI also runs weekly, after every other
-scheduled workflow, because the plugin registry reads only the newest 20 runs
-on a release commit; do not add another scheduled workflow.
+Weekly Checks workflow rather than on every push. The runtime audit stays a
+push and pull request gate. GitHub switches off a workflow that has a schedule
+after 60 days without activity, for pushes and pull requests too, so every
+scheduled job lives in `weekly.yml`; do not add a schedule to another workflow.
+
+`publish.yml` publishes through npm trusted publishing, so the repository stores
+no npm token. The trusted publisher on npmjs.com names this repository and
+`publish.yml`; renaming that file breaks publishing until the entry changes too.
 
 ## License and attribution
 
