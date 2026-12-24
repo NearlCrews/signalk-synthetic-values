@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The plugin needs Signal K 2.28.0 or newer.** It used to need 2.24, and 2.25
+  for the configuration panel. It now reads the sensors through a subscription
+  to every source, which is how Signal K asks a plugin that creates values to
+  read them, instead of sitting in the path of all incoming data.
 - Confidence notifications follow the Signal K severity order, in which `warn`
   ranks above `alert`; the two were the wrong way around. `warn` now covers a
   suppressed value and a breach of the `disagreeThreshold` you set, and is the

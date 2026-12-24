@@ -73,7 +73,7 @@ body:
     attributes:
       label: Signal K Server Version
       description: Which version of Signal K server are you running?
-      placeholder: "2.24.0"
+      placeholder: "2.28.0"
     validations:
       required: true
 

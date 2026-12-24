@@ -177,11 +177,10 @@ jobs:
   # Installs the packed tarball into a real Signal K server, starts it, and
   # mounts the production configuration panel through the Admin UI in a real
   # browser, which catches a remote the Admin refuses, such as one with a strict
-  # React share. 2.25.0 is the oldest server that loads an ESM Module Federation
-  # remote: 2.24.0 injects every remote as a classic script and reads only the
-  # window global, so this panel cannot mount there. latest catches drift in the
-  # current Admin. The browser is the runner's preinstalled Google Chrome, so no
-  # Playwright install step runs.
+  # React share. 2.28.0 is the oldest server that lets a plugin subscribe to
+  # every source of a path, which this plugin is built on. latest catches drift
+  # in the current Admin. The browser is the runner's preinstalled Google
+  # Chrome, so no Playwright install step runs.
   signalk-admin:
     name: Signal K Admin (${{ matrix.signalk_server }})
     runs-on: ubuntu-latest
@@ -190,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        signalk_server: ['2.25.0', latest]
+        signalk_server: ['2.28.0', latest]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

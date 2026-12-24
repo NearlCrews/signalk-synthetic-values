@@ -5,9 +5,9 @@ into a robust median, trimmed mean, or outlier-rejected value, and publishes it
 under its own source. The runtime is TypeScript bundled to `dist/` by esbuild.
 The React configuration panel is an ESM Module Federation remote built to
 `public/` by webpack on `signalk-nearlcrews-ui`, which the Signal K Admin UI
-mounts in place of the generated form. `public/` is committed. An ESM remote
-needs Signal K 2.25.0 or newer: 2.24.0 injects remotes as classic scripts, so
-the panel cannot mount there. `.github/CONTRIBUTING.md` has contributor detail.
+mounts in place of the generated form. `public/` is committed. The plugin needs
+Signal K 2.28.0 or newer for `sourcePolicy: 'all'`, which subscribes to every
+source of a path. `.github/CONTRIBUTING.md` has contributor detail.
 
 ## Architecture rule
 
@@ -30,7 +30,7 @@ development-tree audit.
 CI layout: `ci.yml` runs the Node-independent gates and coverage once on Node
 22.22.2, unit tests on Node 26, the Node 20.18 runtime smoke, the build with
 the browser matrix, and the Signal K Admin job, which installs the packed
-tarball into Signal K 2.25.0 and latest and mounts the production panel in
+tarball into Signal K 2.28.0 and latest and mounts the production panel in
 Chrome (`npm run test:integration`). `plugin-ci.yml` calls the official
 reusable workflow on Node 22, 24, and 26 for pushes to `main`, and on Node 22
 for pull requests. `workflow-security.yml` runs actionlint and zizmor.
@@ -44,7 +44,7 @@ Deterministic guards, each tested in `test/repo-guards.test.ts`. Update a
 guard in the same change as the file it guards.
 
 - `scripts/check-workflows.mjs`: action pins, concurrency, schedules, audit
-  placement, plugin CI inputs, the Admin job matrix against the README panel
+  placement, plugin CI inputs, the Admin job matrix against the README server
   floor, and a Playwright install for every engine the Playwright config
   launches.
 - `scripts/check-package.mjs`: packed contents, and no relative link targets in

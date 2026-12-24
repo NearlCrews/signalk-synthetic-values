@@ -1,4 +1,4 @@
-import type { Plugin, ServerAPI } from '@signalk/server-api';
+import type { Context, Path, Plugin, ServerAPI, Unsubscribes } from '@signalk/server-api';
 import { systemClock } from './clock';
 import { detectedAdvisory, isMeaningfulToCombine } from './combinability';
 import { type CombineOptions, combine, type Sample } from './combine';
@@ -208,6 +208,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
   // is a fault the operator has to fix rather than a state to wait out.
   let configUnusable = false;
   let availabilitySweep: ReturnType<typeof setInterval> | undefined;
+  let unsubscribes: Unsubscribes = [];
   const skipped: SkippedPath[] = [];
 
   function refreshStatus(): void {
@@ -235,10 +236,6 @@ export default function createPlugin(app: ServerAPI): Plugin {
     }
   };
 
-  function isObservedContext(context: unknown): boolean {
-    return context === undefined || context === selfContext;
-  }
-
   /** Remove a skip reason. True when there was one to remove. */
   function clearSkip(path: string, reason: string): boolean {
     const index = skipped.findIndex((entry) => entry.path === path && entry.reason === reason);
@@ -262,6 +259,8 @@ export default function createPlugin(app: ServerAPI): Plugin {
       clearInterval(availabilitySweep);
       availabilitySweep = undefined;
     }
+    for (const unsubscribe of unsubscribes) unsubscribe();
+    unsubscribes = [];
     registry.reset();
     emitter.reset();
     discovery.reset();
@@ -638,7 +637,6 @@ export default function createPlugin(app: ServerAPI): Plugin {
 
   function observe(delta: unknown): void {
     if (!isRecord(delta)) return;
-    if (!isObservedContext(delta.context)) return;
     if (!Array.isArray(delta.updates)) return;
     for (const update of delta.updates) observeUpdate(update);
   }
@@ -726,20 +724,32 @@ export default function createPlugin(app: ServerAPI): Plugin {
       for (const a of advisories) {
         app.debug(`config ${a.path}: ${a.message}`);
       }
-      app.registerDeltaInputHandler((delta, next) => {
-        try {
-          // The server owns handler unregistration. The generation check also
-          // makes an old callback inert if a host calls start twice directly.
-          if (activeGeneration === generation) observe(delta);
-        } catch (error) {
-          // Per-delta errors are transient: log but do not promote to a sticky
-          // plugin fault via setPluginError, which would flap the status bar on
-          // every misbehaving source delta.
-          logObserveError(error);
-        } finally {
-          next(delta);
+      // The server hands over the last value of every source before subscribe()
+      // returns, however old it is. A reading counts as fresh from the moment
+      // it arrives, so a dead sensor's last value would pass for a live one.
+      let live = false;
+      app.subscriptionmanager.subscribe(
+        {
+          context: 'vessels.self' as Context,
+          // Every source, not only the one the server's priorities prefer.
+          sourcePolicy: 'all',
+          subscribe: [{ path: '*' as Path }],
+        },
+        unsubscribes,
+        logObserveError,
+        (delta) => {
+          if (!live || activeGeneration !== generation) return;
+          try {
+            observe(delta);
+          } catch (error) {
+            // Per-delta errors are transient. The server would turn one into a
+            // sticky plugin error, and the status bar would flap on every
+            // misbehaving source.
+            logObserveError(error);
+          }
         }
-      });
+      );
+      live = true;
       // A configuration with no paths has nothing to sweep, and saving a new
       // one restarts the plugin.
       if (paths.size > 0) {

@@ -156,7 +156,7 @@ Confirm that `gitHead` equals the release commit, the npm version matches the
 GitHub Release tag, the App Store hero is the first packaged screenshot, and
 the official Signal K plugin workflow and the Signal K Admin integration job
 are green on that commit. The Admin job installs the packed plugin into fresh
-Signal K 2.25.0 and latest servers and mounts the panel in a real browser.
+Signal K 2.28.0 and latest servers and mounts the panel in a real browser.
 
 The full dependency audit, which includes development tools, runs weekly in the
 Weekly Checks workflow rather than on every push. The runtime audit stays a

@@ -43,8 +43,6 @@ on the range they arrive on.
   default, and the panel shows and saves that default rather than the rejected
   value. A `defaultMinSources` above `maxSourcesPerPath` no longer drops every
   path that inherits it.
-- **The configuration panel needs Signal K 2.25.0 or newer.** The plugin still
-  runs on 2.24 servers, but that Admin UI cannot load the panel.
 
 See the [v0.7.1 changelog entry](https://github.com/NearlCrews/signalk-synthetic-values/blob/main/CHANGELOG.md#v071), the
 [v0.7.0 entry](https://github.com/NearlCrews/signalk-synthetic-values/blob/main/CHANGELOG.md#v070), and the
@@ -92,10 +90,9 @@ cd ~/.signalk
 npm install signalk-synthetic-values
 ```
 
-The plugin runs on Signal K servers that provide `@signalk/server-api` 2.24 or
-newer. The configuration panel needs Signal K 2.25.0 or newer: the 2.24 Admin
-UI cannot load it, so upgrade the server to configure the plugin from the
-Admin UI.
+The plugin needs Signal K 2.28.0 or newer, the first release that lets a plugin
+subscribe to every source of a path instead of only the preferred one. On an
+older server, upgrade the server first or stay on version 0.7.1.
 
 From source:
 
@@ -328,8 +325,8 @@ For the per-path detail behind those counts (which path is waiting, the exact sp
 The published plugin targets Node 20.18 or newer. The development toolchain
 requires Node `^22.22.2 || ^24.15.0 || ^26.0.0` and npm 12.0.2;
 `.node-version` selects Node 22.23.1.
-It uses TypeScript 7 with `@signalk/server-api` 2.31. The published peer
-dependency supports `@signalk/server-api` 2.24 or newer.
+It uses TypeScript 7 with `@signalk/server-api` 2.38. The published peer
+dependency supports `@signalk/server-api` 2.28 or newer.
 
 ```bash
 git clone https://github.com/NearlCrews/signalk-synthetic-values.git
@@ -368,7 +365,7 @@ npx --no-install playwright install chromium firefox webkit
 The Signal K integration check verifies that a running server loads and
 enables the plugin, serves its detected-path API and its configuration remote,
 and mounts the production panel in its Admin UI in a real browser. CI runs it
-against a fresh install of Signal K 2.25.0 and the latest release. To run it
+against a fresh install of Signal K 2.28.0 and the latest release. To run it
 against your own server, install the Playwright Chromium engine (or set
 `SIGNALK_BROWSER_CHANNEL=chrome` to use an installed Google Chrome) and supply
 the complete authorization header when the server protects its administration

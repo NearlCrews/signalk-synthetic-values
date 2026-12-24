@@ -5,7 +5,7 @@ import { PLUGIN_ID } from '../src/config';
 import createPlugin from '../src/index';
 import { toDegrees, toRadians } from '../src/metrics';
 
-type Handler = (delta: unknown, next: (d: unknown) => void) => void;
+type DeltaCallback = (delta: unknown) => void;
 
 // Shapes of what the plugin emits and serves, as the tests read them.
 interface EmittedDelta {
@@ -52,7 +52,10 @@ function makeFakeRouter(): FakeRouter {
 }
 
 function makeApp() {
-  let handler: Handler | null = null;
+  let onDelta: DeltaCallback | null = null;
+  // What the server already holds when the plugin subscribes. The real one
+  // hands every cached value over before `subscribe` returns.
+  const cached: unknown[] = [];
   const emitted: EmittedDelta[] = [];
   // Confidence notifications go to notifications.<path>, on the same
   // handleMessage channel as the values. Splitting them here keeps every
@@ -62,8 +65,21 @@ function makeApp() {
   const app = {
     selfContext: 'vessels.urn:mrn:imo:mmsi:123',
     selfId: 'urn:mrn:imo:mmsi:123',
-    registerDeltaInputHandler: (h: Handler) => {
-      handler = h;
+    subscriptionmanager: {
+      subscribe: vi.fn(
+        (
+          _command: unknown,
+          unsubscribes: (() => void)[],
+          _onError: (error: unknown) => void,
+          callback: DeltaCallback
+        ) => {
+          for (const cachedDelta of cached) callback(cachedDelta);
+          onDelta = callback;
+          unsubscribes.push(() => {
+            onDelta = null;
+          });
+        }
+      ),
     },
     handleMessage: vi.fn((_id: string, message: unknown) => {
       const delta = message as EmittedDelta;
@@ -95,11 +111,8 @@ function makeApp() {
   }
   return {
     app,
-    fire: (d: unknown, next: (value: unknown) => void = () => {}) => handler?.(d, next),
-    serverStop(plugin: ReturnType<typeof PluginFactory>) {
-      handler = null;
-      void plugin.stop();
-    },
+    cached,
+    fire: (d: unknown) => onDelta?.(d),
     emitted,
     notifications,
     lastNotification: (path: string): { state: string; message: string } | undefined => {
@@ -111,7 +124,7 @@ function makeApp() {
       }
       return undefined;
     },
-    isRegistered: () => handler !== null,
+    isSubscribed: () => onDelta !== null,
     captureRouter,
     routerGet,
   };
@@ -167,23 +180,51 @@ describe('plugin integration', () => {
     expect(h.emitted.length).toBe(countAfterTwo);
   });
 
-  it('ignores non-self context', () => {
+  it('asks the server for every source on this vessel, not only the preferred one', () => {
     const h = makeApp();
-    const plugin = PluginFactory(h.app);
-    start(plugin, [{ path: 'p' }]);
-    h.fire(delta('vessels.urn:mrn:other', 'a', 'p', 10));
-    h.fire(delta('vessels.urn:mrn:other', 'b', 'p', 20));
-    expect(h.emitted).toHaveLength(0);
+    start(PluginFactory(h.app), [{ path: 'p' }]);
+    expect(h.app.subscriptionmanager.subscribe).toHaveBeenCalledExactlyOnceWith(
+      { context: 'vessels.self', sourcePolicy: 'all', subscribe: [{ path: '*' }] },
+      expect.any(Array),
+      expect.any(Function),
+      expect.any(Function)
+    );
   });
 
-  it('re-registers the handler on a restart (stop then start)', () => {
+  it('does not take a value the server had cached before the start for a live one', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    const router = h.captureRouter(plugin);
+    h.cached.push(
+      delta(h.app.selfContext, 'dead', 'p', 10),
+      delta(h.app.selfContext, 'alive', 'p', 20)
+    );
+    start(plugin, [{ path: 'p' }]);
+    expect(h.emitted).toHaveLength(0);
+    expect(h.routerGet(router, '/api/detected').paths).toEqual([]);
+    // One live source is still alone: the dead one's last value must not join it.
+    h.fire(delta(h.app.selfContext, 'alive', 'p', 21));
+    expect(h.emitted).toHaveLength(0);
+    h.fire(delta(h.app.selfContext, 'other', 'p', 23));
+    expect(h.emitted.at(-1)?.updates[0]?.values[0]?.value).toBe(22);
+  });
+
+  it('stops listening when it stops, and listens again after a restart', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);
     start(plugin, [{ path: 'p' }]);
-    h.serverStop(plugin);
-    h.fire(delta(h.app.selfContext, 'a', 'p', 10)); // handler gone; nothing happens
+    void plugin.stop();
+    expect(h.isSubscribed()).toBe(false);
     start(plugin, [{ path: 'p' }]);
-    expect(h.isRegistered()).toBe(true);
+    expect(h.isSubscribed()).toBe(true);
+  });
+
+  it('logs a subscription the server reports as faulty', () => {
+    const h = makeApp();
+    start(PluginFactory(h.app), [{ path: 'p' }]);
+    const onError = h.app.subscriptionmanager.subscribe.mock.calls[0]?.[2];
+    onError?.('no such policy');
+    expect(h.app.error).toHaveBeenCalledWith(expect.stringContaining('no such policy'));
   });
 
   it('drops a null value mid-stream and emits median of remaining sources with no NaN', () => {
@@ -329,7 +370,7 @@ describe('plugin integration', () => {
     h.fire(delta(h.app.selfContext, 'a', 'p', 2));
     h.fire(delta(h.app.selfContext, 'b', 'p', 30));
     expect(h.lastNotification('p')?.state).toBe('warn');
-    h.serverStop(plugin);
+    void plugin.stop();
     expect(h.lastNotification('p')?.state).toBe('normal');
   });
 
@@ -630,7 +671,7 @@ describe('plugin integration', () => {
     h.fire(delta(h.app.selfContext, 'b', 'p', 20));
     expect(h.emitted.length).toBeGreaterThan(0);
 
-    h.serverStop(plugin);
+    void plugin.stop();
     start(plugin, [{ path: 'p' }]);
     const countAfterRestart = h.emitted.length;
     // Only one source fires; minSources=2 so no emit should happen from the fresh run.
@@ -648,27 +689,22 @@ describe('plugin integration', () => {
     );
   });
 
-  it('skips malformed delta pieces, processes later values, and always calls next', () => {
+  it('skips malformed delta pieces and processes later values', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);
     start(plugin, [{ path: 'p' }]);
-    const next = vi.fn();
-    h.fire(
-      {
-        context: h.app.selfContext,
-        updates: [
-          null,
-          { $source: 42, values: [{ path: 'p', value: 999 }] },
-          {
-            $source: 'a',
-            values: [null, { path: 7, value: 999 }, { path: 'p', value: 10 }],
-          },
-          { $source: 'b', values: [{ path: 'p', value: 20 }] },
-        ],
-      },
-      next
-    );
-    expect(next).toHaveBeenCalledOnce();
+    h.fire({
+      context: h.app.selfContext,
+      updates: [
+        null,
+        { $source: 42, values: [{ path: 'p', value: 999 }] },
+        {
+          $source: 'a',
+          values: [null, { path: 7, value: 999 }, { path: 'p', value: 10 }],
+        },
+        { $source: 'b', values: [{ path: 'p', value: 20 }] },
+      ],
+    });
     expect(h.emitted.at(-1)?.updates[0]?.values[0]?.value).toBe(15);
   });
 
@@ -733,9 +769,8 @@ describe('plugin integration', () => {
     h.app.handleMessage.mockImplementationOnce(() => {
       throw new Error('send failed');
     });
-    const next = vi.fn();
-    h.fire(delta(h.app.selfContext, 'b', 'p', 20), next);
-    expect(next).toHaveBeenCalledOnce();
+    // The server turns a throwing subscriber into a sticky plugin error.
+    expect(() => h.fire(delta(h.app.selfContext, 'b', 'p', 20))).not.toThrow();
     expect(h.app.setPluginStatus).toHaveBeenLastCalledWith(
       expect.stringContaining('waiting for sources')
     );

@@ -97,9 +97,8 @@ if (!adminResponse.ok) {
   throw new Error(`Signal K Admin failed with HTTP ${adminResponse.status}.`);
 }
 const adminHtml = await adminResponse.text();
-// Signal K 2.24 injects every remote as a classic script, and newer releases
-// inject an ESM package's remote as a module script, so only the reference is
-// asserted here. The browser mount below proves the Admin loads it either way.
+// Only the reference is asserted here, not how the page loads the script. The
+// browser mount below proves that the Admin loads it.
 const escapedRemotePath = remotePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 if (!new RegExp(`<script\\b[^>]*\\bsrc=["']${escapedRemotePath}["']`).test(adminHtml)) {
   throw new Error('Signal K Admin did not inject the configuration remote.');

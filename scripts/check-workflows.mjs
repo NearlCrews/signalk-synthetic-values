@@ -95,18 +95,16 @@ if (
 if (ci.split('npm run test:coverage').length !== 2) {
   failures.push('ci.yml must run the coverage thresholds exactly once.');
 }
-// The Admin matrix starts at the oldest server the README promises the panel
+// The Admin matrix starts at the oldest server the README says the plugin
 // supports, so the documented floor and the tested floor cannot drift.
 const readme = await readFile('README.md', 'utf8');
-const panelFloor = /configuration panel needs Signal K (\d+\.\d+\.\d+) or newer/.exec(readme)?.[1];
+const serverFloor = /plugin needs Signal K (\d+\.\d+\.\d+) or newer/.exec(readme)?.[1];
 const adminJob = workflowParts(ci).jobs.get('signalk-admin') ?? '';
-if (panelFloor === undefined) {
+if (serverFloor === undefined) {
+  failures.push('README.md must state the oldest Signal K server the plugin supports.');
+} else if (!adminJob.includes(`signalk_server: ['${serverFloor}', latest]`)) {
   failures.push(
-    'README.md must state the oldest Signal K server the configuration panel supports.'
-  );
-} else if (!adminJob.includes(`signalk_server: ['${panelFloor}', latest]`)) {
-  failures.push(
-    `ci.yml signalk-admin must test Signal K ${panelFloor}, the README panel floor, and latest.`
+    `ci.yml signalk-admin must test Signal K ${serverFloor}, the README server floor, and latest.`
   );
 }
 for (const expected of [
