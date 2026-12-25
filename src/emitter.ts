@@ -63,7 +63,6 @@ export class Emitter {
     const previous = this.lastNotification.get(path);
     if (previous === undefined && state === 'normal') return;
     if (previous?.state === state && previous.message === message) return;
-    this.lastNotification.set(path, { state, message });
     this.app.handleMessage(this.pluginId, {
       updates: [
         {
@@ -77,6 +76,7 @@ export class Emitter {
         },
       ],
     });
+    this.lastNotification.set(path, { state, message });
   }
 
   /**
@@ -84,9 +84,15 @@ export class Emitter {
    * further, so whatever it leaves behind stays on the bus until the server
    * restarts.
    */
-  clearNotifications(message: string): void {
+  clearNotifications(message: string, onError?: (error: unknown) => void): void {
     for (const [path, { state }] of this.lastNotification) {
-      if (state !== 'normal') this.notify(path, 'normal', message);
+      if (state === 'normal') continue;
+      try {
+        this.notify(path, 'normal', message);
+      } catch (error) {
+        if (!onError) throw error;
+        onError(error);
+      }
     }
   }
 

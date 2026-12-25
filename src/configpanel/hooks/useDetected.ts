@@ -11,6 +11,8 @@ export type { DetectedRow };
 // 10 s poll: the detected list changes only when new sources come online,
 // so anything faster wastes CPU on Pi-class SK servers.
 export const POLL_MS = 10_000;
+// Leave time for a timeout to reach the panel before the next poll.
+const REQUEST_TIMEOUT_MS = 8_000;
 
 export interface DetectedResponse {
   paths: DetectedRow[];
@@ -53,6 +55,7 @@ function isDetectedRow(value: unknown): value is DetectedRow {
     typeof value.recommended === 'boolean' &&
     Array.isArray(value.duplicateGroups) &&
     value.duplicateGroups.every(isStringArray) &&
+    (value.outputSuppressed === undefined || typeof value.outputSuppressed === 'boolean') &&
     (value.advisory === undefined || typeof value.advisory === 'string')
   );
 }
@@ -130,15 +133,23 @@ export function useDetected(): UseDetectedResult {
   // or post-action refreshes can overlap. A slower older response must not
   // overwrite the state a newer one already wrote.
   const fetchSeq = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const doFetch = useCallback(async (): Promise<boolean> => {
     if (cancelled.current) return false;
     const seq = ++fetchSeq.current;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let incoming: unknown = null;
     try {
-      incoming = await fetchJson<unknown>('/detected');
+      incoming = await fetchJson<unknown>('/detected', controller.signal);
     } catch {
       // A failed request reads the same as a malformed one: no response.
+    } finally {
+      clearTimeout(timeout);
+      if (activeRequest.current === controller) activeRequest.current = null;
     }
     if (cancelled.current || seq !== fetchSeq.current) return false;
     const next = isDetectedResponse(incoming) ? incoming : null;
@@ -174,6 +185,7 @@ export function useDetected(): UseDetectedResult {
 
     return () => {
       cancelled.current = true;
+      activeRequest.current?.abort();
       stopPolling();
       document.removeEventListener('visibilitychange', syncToVisibility);
     };

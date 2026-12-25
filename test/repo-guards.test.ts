@@ -133,7 +133,7 @@ describe('scriptsRunningPlaywright', () => {
       'test:browser:cross': 'node scripts/run-browser-matrix.mjs',
       'verify:browser': 'npm run verify && npm run test:browser:cross',
       'verify:release': 'npm run verify:browser && npm run audit:full',
-      release: 'npx --yes npm@12.0.2 run verify:release',
+      release: 'npx --yes npm@12.2.3 run verify:release',
       verify: 'npm run lint && npm test',
       lint: 'biome check .',
     };
@@ -183,7 +183,7 @@ describe('findMissingPlaywrightEngines', () => {
     const workflow = [
       'run: npx playwright install-deps webkit',
       'run: npx playwright install --with-deps chromium',
-      'run: npx --yes npm@12.0.2 run verify:release',
+      'run: npx --yes npm@12.2.3 run verify:release',
     ].join('\n');
     expect(findMissingPlaywrightEngines(workflow, engines, suites)).toEqual(['firefox', 'webkit']);
   });
@@ -209,7 +209,7 @@ const scheduledWorkflow = [
   '  dependency-audit:',
   "    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
   '    steps:',
-  '      - run: npx --yes npm@12.0.2 run audit:full',
+  '      - run: npx --yes npm@12.2.3 run audit:full',
 ].join('\n');
 
 describe('workflowParts', () => {

@@ -4,7 +4,7 @@ import type { DetectedKind } from './metrics';
  * One row of the `/api/detected` response: the contract between the plugin
  * route and the configuration panel. Declared once so a new field cannot reach
  * the server row and miss the panel's view of it. The panel ships in the same
- * package as the route, so every field is always present.
+ * package as the route, with optional details for exceptional states.
  */
 export interface DetectedRow {
   path: string;
@@ -27,6 +27,8 @@ export interface DetectedRow {
   recommended: boolean;
   /** Groups of sources that look like one sensor reported under several names. */
   duplicateGroups: string[][];
+  /** The last combination withheld output because the sources diverged. */
+  outputSuppressed?: boolean;
   /** Reason shown in the panel when the path is not combinable or not recommended. */
   advisory?: string;
 }

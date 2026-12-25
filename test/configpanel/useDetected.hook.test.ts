@@ -40,6 +40,49 @@ describe('useDetected hook', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('times out a stalled poll, keeps the last rows, and recovers on the next poll', async () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ paths: [row('healthy.path')] }))
+      .mockImplementationOnce(
+        (_url, opts) =>
+          new Promise((_resolve, reject) => {
+            opts?.signal?.addEventListener('abort', () => reject(new Error('timeout')));
+          })
+      )
+      .mockResolvedValueOnce(jsonResponse({ paths: [row('new.path')] }));
+    const { result, unmount } = renderHook(() => useDetected());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_MS * 2 - 1);
+    });
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.loading).toBe(false);
+    expect(result.current.paths[0]?.path).toBe('healthy.path');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.paths[0]?.path).toBe('new.path');
+    unmount();
+  });
+
+  it('aborts pending fetches on manual refresh and unmount', () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch.mockImplementation(
+      (_url, opts) =>
+        new Promise((_resolve, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject(new Error('cancelled')));
+        })
+    );
+    const { result, unmount } = renderHook(() => useDetected());
+    act(() => {
+      void result.current.refresh();
+    });
+    expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    unmount();
+    expect(mockFetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+  });
+
   it('a slow stale response cannot overwrite a newer one', async () => {
     const mockFetch = vi.mocked(fetch);
     let resolveSlow: (r: Response) => void = () => {};

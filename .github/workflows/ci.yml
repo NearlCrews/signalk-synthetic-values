@@ -21,7 +21,7 @@ jobs:
 
     # 22.22.2 is the development toolchain floor and the only leg that runs the
     # Node-independent gates and the coverage thresholds. Node 26 adds the
-    # newest supported runtime, which the official plugin workflow does not run.
+    # newest supported runtime.
     # There is no Node 24 leg: the official plugin workflow already installs,
     # builds, and tests on Node 24 across Linux, macOS, and Windows.
     strategy:
@@ -41,7 +41,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npx --yes npm@12.0.2 ci
+        run: npx --yes npm@12.2.3 ci
 
       # Biome, markdownlint, cspell, the workflow contract script, knip, tsc,
       # and the coverage thresholds produce identical results on every Node in
@@ -72,7 +72,7 @@ jobs:
 
       - name: Upload coverage reports to Codecov
         if: matrix.node-version == '22.22.2'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage/coverage-final.json,./coverage/lcov.info
           flags: unittests
@@ -143,7 +143,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npx --yes npm@12.0.2 ci
+        run: npx --yes npm@12.2.3 ci
 
       - name: Build project
         run: npm run build
@@ -203,7 +203,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npx --yes npm@12.0.2 ci
+        run: npx --yes npm@12.2.3 ci
 
       - name: Build project
         run: npm run build
@@ -211,7 +211,7 @@ jobs:
       - name: Pack the plugin
         run: |
           mkdir -p "$RUNNER_TEMP/package"
-          npx --yes npm@12.0.2 pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+          npx --yes npm@12.2.3 pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
 
       - name: Install the tarball in Signal K ${{ matrix.signalk_server }}
         env:

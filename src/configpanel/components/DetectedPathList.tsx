@@ -263,7 +263,8 @@ export function DetectedPathList({
 
   const waitingRows = useRef(new Map<string, DetectedRow>());
   const rows = useMemo(() => {
-    const merged = [...detected];
+    // A single-source row is only useful while its configuration exists.
+    const merged = detected.filter((row) => row.sources.length >= 2 || configByPath.has(row.path));
     const livePaths = new Set(detected.map((row) => row.path));
     const cache = waitingRows.current;
     for (const path of configByPath.keys()) {

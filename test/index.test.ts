@@ -1118,12 +1118,15 @@ describe('plugin: a failing path recovers at once', () => {
   it('publishes on the next delta once diverged sources agree again', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);
+    const router = h.captureRouter(plugin);
     start(plugin, [{ path: 'navigation.headingTrue' }], { defaultEmitMinIntervalMs: 10000 });
     // Opposite headings diverge, so nothing is published and nothing waits.
     h.fire(delta(h.app.selfContext, 'a', 'navigation.headingTrue', 0));
     h.fire(delta(h.app.selfContext, 'b', 'navigation.headingTrue', Math.PI));
     expect(h.emitted).toHaveLength(0);
+    expect(h.routerGet(router, '/api/detected').paths[0]).toHaveProperty('outputSuppressed', true);
     h.fire(delta(h.app.selfContext, 'b', 'navigation.headingTrue', 0));
+    expect(h.routerGet(router, '/api/detected').paths[0]).not.toHaveProperty('outputSuppressed');
     expect(h.emitted).toHaveLength(1);
   });
 
@@ -1187,5 +1190,155 @@ describe('plugin: offset-corrected positions beside the raw ones', () => {
     expect(row?.path).toBe('navigation.position');
     expect(row?.sources.slice().sort()).toEqual(['bow.ccrp', 'gps1']);
     expect(row?.advisory ?? '').not.toMatch(/\.ccrp/);
+  });
+});
+
+describe('sensor freshness and lifecycle', () => {
+  it('keeps a configured lone source visible without listing every single-source path', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    const router = h.captureRouter(plugin);
+    start(plugin, [{ path: 'p', minSources: 1 }]);
+    h.fire(delta(h.app.selfContext, 'a', 'p', 1));
+    h.fire(delta(h.app.selfContext, 'b', 'unconfigured', 2));
+    expect(h.routerGet(router, '/api/detected').paths).toEqual([
+      expect.objectContaining({ path: 'p', freshSources: ['a'] }),
+    ]);
+    void plugin.stop();
+  });
+
+  it('expires the discovery status even when no new delta arrives', () => {
+    vi.useFakeTimers();
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    try {
+      start(plugin, []);
+      h.fire(delta(h.app.selfContext, 'a', 'p', 1));
+      h.fire(delta(h.app.selfContext, 'b', 'p', 2));
+      expect(h.app.setPluginStatus).toHaveBeenLastCalledWith(
+        expect.stringContaining('1 multi-source')
+      );
+      vi.advanceTimersByTime(60_000);
+      expect(h.app.setPluginStatus).toHaveBeenLastCalledWith(
+        expect.stringContaining('No multi-source')
+      );
+    } finally {
+      void plugin.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects another vessel even if the subscription delivers it', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: 'p' }]);
+    h.fire(delta('vessels.self', 'a', 'p', 1));
+    h.fire(delta('vessels.other', 'b', 'p', 99));
+    expect(h.emitted).toHaveLength(0);
+    h.fire(delta(h.app.selfContext, 'b', 'p', 3));
+    expect(h.emitted.at(-1)?.updates[0].values[0].value).toBe(2);
+    void plugin.stop();
+  });
+
+  it('expires a held value while jumps remain unconfirmed and recovers on confirmation', () => {
+    vi.useFakeTimers();
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    try {
+      start(plugin, [
+        {
+          path: 'p',
+          minSources: 1,
+          stalenessTimeoutMs: 1000,
+          jumpRejection: { maxRate: 1, persistSamples: 3, persistMs: 5000 },
+        },
+      ]);
+      h.fire(delta(h.app.selfContext, 'a', 'p', 10));
+      vi.advanceTimersByTime(600);
+      h.fire(delta(h.app.selfContext, 'a', 'p', 100));
+      vi.advanceTimersByTime(400);
+      expect(h.lastNotification('p')?.state).toBe('alert');
+      h.fire(delta(h.app.selfContext, 'a', 'p', 100));
+      expect(h.emitted).toHaveLength(2);
+      vi.advanceTimersByTime(100);
+      h.fire(delta(h.app.selfContext, 'a', 'p', 100));
+      expect(h.emitted.at(-1)?.updates[0].values[0].value).toBe(100);
+      expect(h.lastNotification('p')?.state).toBe('normal');
+    } finally {
+      void plugin.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts independent sources during a quiet sweep, even inside the emit interval', () => {
+    vi.useFakeTimers();
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    try {
+      start(plugin, [{ path: 'p', stalenessTimeoutMs: 1500, emitMinIntervalMs: 4000 }]);
+      h.fire(delta(h.app.selfContext, 'independent', 'p', 12));
+      h.fire(delta(h.app.selfContext, 'a.c0788c00e7e04312', 'p', 10));
+      vi.advanceTimersByTime(900);
+      h.fire(delta(h.app.selfContext, 'a.c0788c00e7e04312', 'p', 10));
+      h.fire(delta(h.app.selfContext, 'b.c0788c00e7e04312', 'p', 10));
+      vi.advanceTimersByTime(1100);
+      expect(h.lastNotification('p')?.message).toContain('1 fresh');
+      expect(h.emitted).toHaveLength(1);
+    } finally {
+      void plugin.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears an outstanding warning on a direct restart', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: 'p', disagreeThreshold: 1 }]);
+    h.fire(delta(h.app.selfContext, 'a', 'p', 2));
+    h.fire(delta(h.app.selfContext, 'b', 'p', 30));
+    start(plugin, []);
+    expect(h.lastNotification('p')?.state).toBe('normal');
+    void plugin.stop();
+  });
+
+  it('still unsubscribes and clears other paths if one clear fails', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(
+      plugin,
+      ['p', 'q'].map((path) => ({ path, disagreeThreshold: 1 }))
+    );
+    for (const path of ['p', 'q']) {
+      h.fire(delta(h.app.selfContext, 'a', path, 2));
+      h.fire(delta(h.app.selfContext, 'b', path, 30));
+    }
+    h.app.handleMessage.mockImplementationOnce(() => {
+      throw new Error('bus offline');
+    });
+    void plugin.stop();
+    expect(h.isSubscribed()).toBe(false);
+    expect(h.app.error).toHaveBeenCalledWith('bus offline');
+    expect(h.lastNotification('q')?.state).toBe('normal');
+  });
+
+  it('retries a failed stale notification without crashing the availability timer', () => {
+    vi.useFakeTimers();
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    try {
+      start(plugin, [{ path: 'p', stalenessTimeoutMs: 1000 }]);
+      h.fire(delta(h.app.selfContext, 'a', 'p', 10));
+      h.fire(delta(h.app.selfContext, 'b', 'p', 12));
+      h.app.handleMessage.mockImplementationOnce(() => {
+        throw new Error('delivery failed');
+      });
+      vi.advanceTimersByTime(2000);
+      expect(h.app.error).toHaveBeenCalledWith('delivery failed');
+      expect(h.lastNotification('p')?.state).toBe('alert');
+      expect(h.emitted).toHaveLength(1);
+    } finally {
+      void plugin.stop();
+      vi.useRealTimers();
+    }
   });
 });

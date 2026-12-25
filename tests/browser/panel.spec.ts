@@ -256,14 +256,14 @@ function trailingGap(rowBox: BoundingBox, actionBox: BoundingBox): number {
   return rowBox.x + rowBox.width - (actionBox.x + actionBox.width);
 }
 
-test('marks a combined row with the shared card accent bar', async ({ page }) => {
+test('warns when a configured row has fewer live sources than its minimum', async ({ page }) => {
   // The accent comes from the card's own `accent` prop, so this pins the tone
   // color and the fact that the leading edge is heavier than the plain card
   // border, without restating the width the package owns.
   const row = combinedRow(page);
   const accent = await row.evaluate((element) => {
     const probe = element.ownerDocument.createElement('span');
-    probe.style.color = 'var(--snui-color-success)';
+    probe.style.color = 'var(--snui-color-warning)';
     element.append(probe);
     const token = getComputedStyle(probe).color;
     probe.remove();
@@ -275,6 +275,7 @@ test('marks a combined row with the shared card accent bar', async ({ page }) =>
       token,
     };
   });
+  await expect(row.getByText('too few sources')).toBeVisible();
   expect(accent.color).toBe(accent.token);
   expect(accent.leading).toBeGreaterThan(accent.plain);
 
@@ -570,7 +571,7 @@ test('tells a stale source apart from a contributing one', async ({ page }) => {
   // The fixture lists gps.1 and gps.2 but only gps.1 is fresh to the combiner.
   await expect(row.getByText('gps.2, no data')).toBeVisible();
   await expect(row.getByText('gps.1', { exact: true })).toBeVisible();
-  await expect(page.getByText('1 of 2 sources combining')).toBeAttached();
+  await expect(page.getByText('1 of 2 sources live')).toBeAttached();
 });
 
 test('reveals the overflow sources through a control, not a hover tooltip', async ({ page }) => {

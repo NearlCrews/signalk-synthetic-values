@@ -14,6 +14,7 @@ import {
   VisuallyHidden,
 } from 'signalk-nearlcrews-ui';
 import { PLUGIN_ID, type RawPathConfig, type RawPathConfigPatch } from '../../config.js';
+import { usePanelDefaults } from '../defaultsContext.js';
 import type { DetectedRow } from '../hooks/useDetected.js';
 import { useSourceSplit } from '../hooks/useSourceSplit.js';
 import styles from './DetectedPathRow.module.css';
@@ -56,8 +57,7 @@ function DuplicateSourcesHint({ groups }: { groups: string[][] }): React.ReactEl
 // tone would draw the shared glyph and announce "Information." over what is
 // only a number.
 function SourceCountBadge({ live, total }: { live: number; total: number }): React.ReactElement {
-  const label =
-    live === total ? formatCount(total, 'source') : `${live} of ${total} sources combining`;
+  const label = live === total ? formatCount(total, 'source') : `${live} of ${total} sources live`;
   return (
     <Badge>
       <span aria-hidden="true">{live === total ? total : `${live}/${total}`}</span>
@@ -170,15 +170,25 @@ function advisoryFor(row: DetectedRow): string | undefined {
   return row.advisory || (row.combinable ? undefined : UNAVAILABLE_ADVISORY);
 }
 
-/**
- * Where a row stands: `combining` is opted in with at least one live source,
- * `stalled` is opted in with none, and `inactive` is a path nobody opted in to.
- * Decided once, so the accent colour and the badge cannot disagree.
- */
-type RowState = 'combining' | 'stalled' | 'inactive';
+type RowState = 'combining' | 'stalled' | 'waiting' | 'suppressed' | 'inactive';
+
+function activeState(row: DetectedRow, live: SourceChip[], minimum: number): RowState {
+  if (live.length === 0) return 'stalled';
+  // Each disjoint group represents one sensor. An excluded or stale copy
+  // contributes no vote even if it is the first name in its group.
+  const votes = new Set(
+    live.map(
+      ({ sourceRef }) => row.duplicateGroups.find((group) => group.includes(sourceRef)) ?? sourceRef
+    )
+  );
+  if (votes.size < minimum) return 'waiting';
+  return row.outputSuppressed ? 'suppressed' : 'combining';
+}
 
 const ROW_STATE_BADGE: Record<RowState, React.ReactElement | null> = {
   combining: <Badge tone="success">combined</Badge>,
+  waiting: <Badge tone="warning">too few sources</Badge>,
+  suppressed: <Badge tone="warning">output suppressed</Badge>,
   stalled: <Badge tone="warning">no live sources</Badge>,
   inactive: null,
 };
@@ -186,6 +196,8 @@ const ROW_STATE_BADGE: Record<RowState, React.ReactElement | null> = {
 const ROW_STATE_ACCENT: Record<RowState, 'success' | 'warning' | undefined> = {
   combining: 'success',
   stalled: 'warning',
+  waiting: 'warning',
+  suppressed: 'warning',
   inactive: undefined,
 };
 
@@ -220,12 +232,9 @@ export const DetectedPathRow = memo(function DetectedPathRow({
   // the moment its checkbox does rather than after the next save and poll.
   const { excluded } = useSourceSplit(sources, config);
   const chips = sourceChips(sources, row.freshSources, excluded, optedIn);
-  const liveCount = chips.filter((chip) => chip.state === 'live').length;
-  // A combined path with nothing live is not combining. The accent bar and the
-  // badge follow the live state so a green row never means "this value stopped
-  // updating a minute ago", and the badge text carries the difference so the
-  // colour is not the only cue.
-  const rowState: RowState = optedIn ? (liveCount > 0 ? 'combining' : 'stalled') : 'inactive';
+  const live = chips.filter((chip) => chip.state === 'live');
+  const minimum = usePanelDefaults().minSources;
+  const rowState = optedIn ? activeState(row, live, config?.minSources ?? minimum) : 'inactive';
   const advisory = advisoryFor(row);
   const [tuneOpen, setTuneOpen] = useState(false);
   const uid = useId();
@@ -259,7 +268,7 @@ export const DetectedPathRow = memo(function DetectedPathRow({
           {path}
         </Code>
 
-        <RowMetadata chips={chips} liveCount={liveCount} kind={kind} rowState={rowState} />
+        <RowMetadata chips={chips} liveCount={live.length} kind={kind} rowState={rowState} />
 
         <PathAction
           advisoryId={advisory ? reasonId : undefined}

@@ -331,11 +331,13 @@ export class Discovery {
     return out;
   }
 
-  detected(): DetectedPath[] {
+  // Keep a configured path visible when only one sensor remains. It may
+  // still be publishing if the operator allows single-source output.
+  detected(configured?: Pick<ReadonlyMap<string, unknown>, 'has'>): DetectedPath[] {
     this.pruneStaleSources(this.clock.now());
     const out: DetectedPath[] = [];
     for (const [path, entry] of this.store) {
-      if (entry.sources.size >= 2) {
+      if (entry.sources.size >= 2 || configured?.has(path)) {
         const detected: DetectedPath = {
           path,
           sources: [...entry.sources.keys()],

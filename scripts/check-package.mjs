@@ -10,8 +10,8 @@ if (Object.hasOwn(packageJson, 'gitHead')) {
     'gitHead must be injected into the release artifact, not committed to package.json.'
   );
 }
-if (packageJson.packageManager !== 'npm@12.0.2') {
-  throw new Error('packageManager must pin the contributor and release toolchain to npm 12.0.2.');
+if (packageJson.packageManager !== 'npm@12.2.3') {
+  throw new Error('packageManager must pin the contributor and release toolchain to npm 12.2.3.');
 }
 const { stdout } = await execFileAsync(
   process.platform === 'win32' ? 'npm.cmd' : 'npm',
@@ -42,6 +42,9 @@ function assertPackedPath(field, declaredPath, what) {
 
 for (const requiredPath of [
   'CHANGELOG.md',
+  'docs/configuration.md',
+  'docs/development.md',
+  'THIRD_PARTY_NOTICES.md',
   'LICENSE',
   'README.md',
   'dist/index.d.ts',

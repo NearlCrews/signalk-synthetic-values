@@ -52,16 +52,16 @@ jobs:
         run: |
           git fetch origin main --no-tags
           git merge-base --is-ancestor HEAD origin/main
-      - run: npx --yes npm@12.0.2 ci
+      - run: npx --yes npm@12.2.3 ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx --yes npm@12.0.2 run verify:release
+      - run: npx --yes npm@12.2.3 run verify:release
       - name: Pack the verified plugin
         run: |
           mkdir artifacts
           RELEASE_GIT_HEAD="$(git rev-parse HEAD)"
           export RELEASE_GIT_HEAD
           node -e "const fs=require('node:fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.gitHead=process.env.RELEASE_GIT_HEAD; fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n')"
-          npx --yes npm@12.0.2 pack \
+          npx --yes npm@12.2.3 pack \
             --ignore-scripts \
             --pack-destination artifacts
           PACKED_GIT_HEAD="$(tar -xOf artifacts/*.tgz package/package.json | node -e "let s=''; process.stdin.on('data',c=>s+=c).on('end',()=>process.stdout.write(JSON.parse(s).gitHead || ''))")"
@@ -98,5 +98,5 @@ jobs:
       # publisher on npmjs.com names this repository and this workflow file, so
       # renaming the file breaks publishing until that entry changes too.
       - run: >-
-          npx --yes npm@12.0.2 publish ./artifacts/*.tgz
+          npx --yes npm@12.2.3 publish ./artifacts/*.tgz
           --provenance --access public

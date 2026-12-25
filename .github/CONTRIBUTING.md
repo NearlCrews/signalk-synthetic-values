@@ -33,7 +33,7 @@ tree recorded in `package-lock.json`.
 
 The test toolchain starts at Node 22: Vitest, jsdom, and jest-dom all declare
 that floor, so the unit suite runs only on Node 22 and newer. The official
-Signal K plugin workflow tests Node 22 and 24 only. Upstream removed its
+Signal K plugin workflow tests Node 22, 24, and 26 on main. Upstream removed its
 advisory armv7 Cerbo GX lane, so no CI job runs on 32-bit ARM. What defends the
 published runtime floor is the blocking `node-20-runtime` job in
 `.github/workflows/ci.yml`, the only Node 20 job in CI: it type-checks, builds

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<a id="v080"></a>
+
+## [0.8.0] - 2026-12-25
+
 ### Changed
 
 - **The plugin needs Signal K 2.28.0 or newer.** It used to need 2.24, and 2.25
@@ -26,6 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A rejected jump no longer extends the life of the previous reading. The
+  plugin waits for confirmation before counting the new reading as fresh.
+- Duplicate gateways count once when a sensor goes quiet, including between
+  emissions. The detected path count also expires when all sources go quiet.
+- Readings marked as coming from another vessel are ignored.
+- A failed notification is retried unless a newer state replaces it. A failure
+  to clear one warning no longer prevents cleanup of other paths.
+- The panel distinguishes too few independent sources and suppressed output
+  from a working combination. A configured path stays visible with one sensor.
+- A stalled panel refresh times out after eight seconds. The panel keeps the
+  previous rows, retries on the next poll, and cancels obsolete requests.
 - A combined position keeps its altitude. It is combined over the sources that
   report one, so preferring the synthetic position no longer hides the altitude.
 - Stopping or restarting the plugin clears the notifications it raised, which
@@ -35,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- The panel uses `signalk-nearlcrews-ui` 0.15.0, webpack 5.114.4, and
+  webpack-cli 8.0.0. CI and release builds use npm 12.2.3.
 - Dependency updates clear every advisory in the development tree, including
   critical ones in Vite and cross-spawn.
 - Scheduled checks moved to one workflow, so a quiet spell in the repository no
@@ -760,7 +777,8 @@ source so raw sensor data is never replaced.
 - **Full config validation.** `validateConfig` is pure and runs at every `start()`. Failing path entries are skipped and named in the status without stopping the plugin.
 - **Tests** across combining math, the circular medoid, damping, registry staleness, emitter shape, config validation, path classification, the combinability list, duplicate-source detection, the aggregate status summary, the config panel components, the per-path settings form, the detected-path row states, feedback prevention, and the stop/start lifecycle. The suite is 273 tests across 24 files.
 
-[Unreleased]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/NearlCrews/signalk-synthetic-values/compare/v0.5.5...v0.6.0

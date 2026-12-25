@@ -39,6 +39,7 @@ import { Registry } from './registry';
 import { buildSchema } from './schema';
 import {
   aggregateStatus,
+  type OutcomeReport,
   outcomeReport,
   type PathResult,
   type PathState,
@@ -112,6 +113,8 @@ interface PathRuntime extends PathState {
    * started is not worth a notification; one that started and stopped is.
    */
   hasEmitted: boolean;
+  /** Latest undelivered confidence change. Superseded by any newer outcome. */
+  pendingNotification?: OutcomeReport['notification'];
 }
 
 function newPathRuntime(cfg: PathConfig): PathRuntime {
@@ -259,7 +262,14 @@ export default function createPlugin(app: ServerAPI): Plugin {
       clearInterval(availabilitySweep);
       availabilitySweep = undefined;
     }
-    for (const unsubscribe of unsubscribes) unsubscribe();
+    for (const unsubscribe of unsubscribes) {
+      try {
+        unsubscribe();
+      } catch (error) {
+        logObserveError(error);
+      }
+    }
+    emitter.clearNotifications('Synthetic Values stopped.', logObserveError);
     unsubscribes = [];
     registry.reset();
     emitter.reset();
@@ -307,10 +317,12 @@ export default function createPlugin(app: ServerAPI): Plugin {
     sourceRef: string,
     value: SampleValue,
     ts: number
-  ): SampleValue {
+  ): SampleValue | undefined {
     const result = applyJump(kind, rt.jump.get(sourceRef), value, ts, jumpConfig);
     rt.jump.set(sourceRef, result.state);
-    return result.accepted;
+    // A pending jump can reuse the last accepted reading only until its
+    // original expiry. Updating the registry here would renew it indefinitely.
+    return result.state.pending ? undefined : result.accepted;
   }
 
   // Discard jump history only once a source has been quiet for several staleness
@@ -359,8 +371,13 @@ export default function createPlugin(app: ServerAPI): Plugin {
   function recordAvailability(rt: PathRuntime, now: number): void {
     const { path, stalenessTimeoutMs, minSources } = rt.cfg;
     // Most sweeps find enough fresh sources, and counting them allocates nothing.
-    if (registry.freshCount(path, stalenessTimeoutMs, now) >= minSources) return;
-    const samples = registry.fresh(path, stalenessTimeoutMs, now);
+    if (
+      registry.freshCount(path, stalenessTimeoutMs, now) >= minSources &&
+      (minSources === 1 || discovery.duplicateGroupsFor(path).length === 0)
+    )
+      return;
+    const samples = collapseDuplicates(path, registry.fresh(path, stalenessTimeoutMs, now));
+    if (samples.length >= minSources) return;
     recordOutcome(rt, {
       usedSources: samples.map((sample) => sample.sourceRef),
       freshCount: samples.length,
@@ -384,6 +401,17 @@ export default function createPlugin(app: ServerAPI): Plugin {
       `slowReporting:${path}`,
       `${path}: ${slowReportingMessage(interval, stalenessTimeoutMs)}`
     );
+  }
+
+  function deliverPending(rt: PathRuntime): void {
+    const notice = rt.pendingNotification;
+    if (!notice) return;
+    try {
+      emitter.notify(rt.cfg.path, notice.state, notice.message);
+      rt.pendingNotification = undefined;
+    } catch (error) {
+      logObserveError(error);
+    }
   }
 
   function recordOutcome(rt: PathRuntime, result: PathResult, kind?: Kind): void {
@@ -420,8 +448,9 @@ export default function createPlugin(app: ServerAPI): Plugin {
         hasEmitted: rt.hasEmitted,
       });
       app.debug(report.line);
-      if (notificationsEnabled && report.notification) {
-        emitter.notify(path, report.notification.state, report.notification.message);
+      if (notificationsEnabled) {
+        rt.pendingNotification = report.notification;
+        deliverPending(rt);
       }
     }
     if (statusChanged) refreshStatus();
@@ -605,7 +634,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
     const stored = jumpConfig
       ? dampObservation(rt, jumpConfig, combining.classified.kind, src, value, now)
       : value;
-    registry.update(path, src, stored, now);
+    if (stored !== undefined) registry.update(path, src, stored, now);
     maybeEmit(rt, combining, now);
   }
 
@@ -637,18 +666,36 @@ export default function createPlugin(app: ServerAPI): Plugin {
 
   function observe(delta: unknown): void {
     if (!isRecord(delta)) return;
+    if (
+      delta.context !== undefined &&
+      delta.context !== selfContext &&
+      delta.context !== 'vessels.self'
+    )
+      return;
     if (!Array.isArray(delta.updates)) return;
     for (const update of delta.updates) observeUpdate(update);
   }
 
-  // Once a second: catch paths whose sources all went quiet, which no delta
-  // will report, and age out jump history for sources that stopped.
+  function sweepDiscovery(): void {
+    // With no configured paths the status depends on discovery alone. Expire
+    // its count even if every source has gone quiet at once.
+    if (paths.size === 0) refreshStatus();
+    for (const path of unrecognizedAngles) {
+      if (!paths.has(path) && discovery.kind(path) === undefined) unrecognizedAngles.delete(path);
+    }
+  }
+
+  // Catch paths whose sources all went quiet and age out jump history.
   function sweepAvailability(now: number): void {
+    sweepDiscovery();
     for (const rt of paths.values()) {
       if (rt.outcome === 'skipped') continue;
+      const pending = rt.pendingNotification;
       pruneJumpState(rt, now);
       recordAvailability(rt, now);
       if (isWaiting(rt)) noteSlowReporting(rt);
+      // A newer outcome has already attempted delivery and replaces the old one.
+      if (pending && pending === rt.pendingNotification) deliverPending(rt);
     }
   }
 
@@ -693,6 +740,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
       combinable,
       recommended: combinable && isMeaningfulToCombine(d.path) && !unrecognizedAngle,
       duplicateGroups: d.duplicateGroups,
+      ...(rt?.outcome === 'diverged' ? { outputSuppressed: true } : {}),
       ...(advisory ? { advisory } : {}),
     };
   }
@@ -750,20 +798,15 @@ export default function createPlugin(app: ServerAPI): Plugin {
         }
       );
       live = true;
-      // A configuration with no paths has nothing to sweep, and saving a new
-      // one restarts the plugin.
-      if (paths.size > 0) {
-        availabilitySweep = setInterval(() => {
-          if (activeGeneration === generation) sweepAvailability(systemClock.now());
-        }, AVAILABILITY_SWEEP_MS);
-        availabilitySweep.unref();
-      }
+      availabilitySweep = setInterval(() => {
+        if (activeGeneration === generation) sweepAvailability(systemClock.now());
+      }, AVAILABILITY_SWEEP_MS);
+      availabilitySweep.unref();
       refreshStatus();
     },
 
     stop() {
       generation++;
-      emitter.clearNotifications('Synthetic Values stopped.');
       resetRuntimeState();
     },
 
@@ -771,7 +814,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
 
     registerWithRouter(router) {
       router.get('/api/detected', (_req: unknown, res: RouterResponse) => {
-        res.json({ paths: discovery.detected().map((d) => detectedRow(d)) });
+        res.json({ paths: discovery.detected(paths).map((d) => detectedRow(d)) });
       });
     },
   };

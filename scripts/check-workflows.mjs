@@ -89,7 +89,7 @@ if (
   !ci.includes('Smoke the runtime artifact on the floor Node')
 ) {
   failures.push(
-    'ci.yml must retain npm 12.0.2, the supported Node matrix, the runtime audit, the cross-browser gate, and the blocking Node 20 lane ending in the runtime-artifact smoke.'
+    'ci.yml must retain npm 12.2.3, the supported Node matrix, the runtime audit, the cross-browser gate, and the blocking Node 20 lane ending in the runtime-artifact smoke.'
   );
 }
 if (ci.split('npm run test:coverage').length !== 2) {

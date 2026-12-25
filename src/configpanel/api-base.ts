@@ -11,8 +11,11 @@ const apiBase = `/plugins/${PLUGIN_ID}/api`;
  * HTTP status so callers can catch and surface the error. Network failures
  * also throw and are handled by callers.
  */
-export async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${apiBase}${path}`, { credentials: 'same-origin' });
+export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${apiBase}${path}`, {
+    credentials: 'same-origin',
+    signal: signal ?? null,
+  });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }

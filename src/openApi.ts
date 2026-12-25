@@ -11,14 +11,14 @@ export const OPEN_API_DOCUMENT = {
   openapi: '3.0.0',
   info: {
     title: 'Synthetic Values API',
-    version: '1.0.0',
+    version: '1.1.0',
     description: 'Read-only route behind the Synthetic Values configuration panel.',
   },
   servers: [{ url: `/plugins/${PLUGIN_ID}` }],
   paths: {
     '/api/detected': {
       get: {
-        summary: 'Paths that more than one source reports, and how each one is combined.',
+        summary: 'Multi-source paths and configured paths with at least one detected source.',
         responses: {
           '200': {
             description: 'The detected paths.',
@@ -57,7 +57,8 @@ export const OPEN_API_DOCUMENT = {
           sources: { ...STRING_LIST, description: 'Every source reporting the path.' },
           freshSources: {
             ...STRING_LIST,
-            description: 'Sources taking part right now. Empty for a path that is not configured.',
+            description:
+              'Fresh sources before duplicate and outlier rejection. Empty for a path that is not configured.',
           },
           kind: { type: 'string', enum: [...KINDS, 'unknown'] },
           optedIn: { type: 'boolean', description: 'Whether the path is configured.' },
@@ -67,6 +68,10 @@ export const OPEN_API_DOCUMENT = {
             type: 'array',
             items: STRING_LIST,
             description: 'Groups of sources that look like one sensor under several names.',
+          },
+          outputSuppressed: {
+            type: 'boolean',
+            description: 'The last combination withheld output because the sources diverged.',
           },
           advisory: {
             type: 'string',

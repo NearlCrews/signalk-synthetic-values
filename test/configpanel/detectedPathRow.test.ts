@@ -436,9 +436,9 @@ describe('DetectedPathRow: a stale source is not a contributing one', () => {
     );
   }
 
-  it('says how many of the listed sources are actually combining', () => {
+  it('says how many of the listed sources are live', () => {
     renderRow(row(['sounder.1', 'sounder.2']));
-    expect(screen.getByText('2 of 3 sources combining')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 sources live')).toBeInTheDocument();
   });
 
   it('marks the source that stopped reporting in its own text', () => {
@@ -450,6 +450,25 @@ describe('DetectedPathRow: a stale source is not a contributing one', () => {
     const r = row(['sounder.1', 'sounder.2']);
     renderRow(r, { path: r.path, excludeSources: ['sounder.3'] });
     expect(screen.getByText('sounder.3, excluded')).toBeInTheDocument();
+  });
+
+  it('requires enough independent live sources for a success badge', () => {
+    const r = row(['sounder.1', 'sounder.2']);
+    renderRow({ ...r, duplicateGroups: [['sounder.1', 'sounder.2']] });
+    expect(screen.getByText('too few sources')).toBeInTheDocument();
+    expect(screen.queryByText('combined')).toBeNull();
+  });
+
+  it('allows one live source when configured to use one', () => {
+    const r = row(['sounder.1']);
+    renderRow(r, { path: r.path, minSources: 1 });
+    expect(screen.getByText('combined')).toBeInTheDocument();
+  });
+
+  it('shows suppressed output even with enough fresh sources', () => {
+    renderRow({ ...row(['sounder.1', 'sounder.2']), outputSuppressed: true });
+    expect(screen.getByText('output suppressed')).toBeInTheDocument();
+    expect(screen.queryByText('combined')).toBeNull();
   });
 
   it('drops the combined badge when nothing is live, with words not only colour', () => {

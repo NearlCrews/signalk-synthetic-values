@@ -7,7 +7,7 @@ import { lint, readConfig } from 'markdownlint/promise';
  * Lints the maintained Markdown with the markdownlint library, called
  * directly. Its command-line wrapper exists to expand globs, and its glob stack
  * carried an advisory with no fixed release. The scope needs no glob: the root
- * guides plus the Markdown directly under assets/ and .github/.
+ * guides plus the Markdown directly under assets/, docs/, and .github/.
  * docs/superpowers/ holds dated design memos and public/ is build output, so
  * neither is in scope.
  */
@@ -15,8 +15,10 @@ import { lint, readConfig } from 'markdownlint/promise';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 async function markdownIn(directory) {
-  const names = await readdir(join(root, directory));
-  return names.filter((name) => name.endsWith('.md')).map((name) => `${directory}/${name}`);
+  const entries = await readdir(join(root, directory), { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => `${directory}/${entry.name}`);
 }
 
 const files = [
@@ -24,6 +26,7 @@ const files = [
   'CHANGELOG.md',
   'CLAUDE.md',
   ...(await markdownIn('assets')),
+  ...(await markdownIn('docs')),
   ...(await markdownIn('.github')),
 ].sort();
 const config = await readConfig(join(root, '.markdownlint.json'));
