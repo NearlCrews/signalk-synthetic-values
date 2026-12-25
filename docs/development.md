@@ -6,7 +6,7 @@ Local development, build, testing, and integration checks for `signalk-synthetic
 
 - **Runtime floor:** Node.js 20.18 or newer (`@signalk/server-api` 2.28 or newer).
 - **Development toolchain:** Node.js `^22.22.2 || ^24.15.0 || ^26.0.0` and npm 12.2.3 (`.node-version` selects Node 22.23.1).
-- **Compiler and types:** TypeScript 7 with `@signalk/server-api` 2.38 (`@types/node` tracks the Node 20 runtime floor).
+- **Compiler and types:** TypeScript 7 with `@signalk/server-api` 2.38 and current `@types/node` for development. The runtime compiler uses the `@runtime-types/node` alias for Node 20 compatibility.
 
 ## Common scripts
 

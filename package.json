@@ -134,12 +134,13 @@
     "@babel/preset-typescript": "^8.1.8",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
+    "@runtime-types/node": "npm:@types/node@^20.19.43",
     "@signalk/server-api": "^2.38.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/express": "^5.0.6",
-    "@types/node": "^20.19.43",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
@@ -161,12 +162,6 @@
     "webpack-cli": "^8.0.0"
   },
   "overrides": {
-    "vitest": {
-      "@types/node": "$@types/node"
-    },
-    "@vitest/coverage-v8": {
-      "@types/node": "$@types/node"
-    },
     "micromark-extension-math": {
       "katex": "^0.19.0"
     }

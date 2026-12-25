@@ -38,11 +38,11 @@ advisory armv7 Cerbo GX lane, so no CI job runs on 32-bit ARM. What defends the
 published runtime floor is the blocking `node-20-runtime` job in
 `.github/workflows/ci.yml`, the only Node 20 job in CI: it type-checks, builds
 the declaration and runtime bundles, and imports the built artifact on 20.18.
-Keep `@types/node` on the major named by `engines.node` so a Node API the floor cannot run never passes
-the type checks; `scripts/check-package.mjs` enforces the pairing. Vitest
-declares an optional `@types/node` peer at Node 22 types or newer, so the
-`overrides` block in `package.json` holds that peer at the root pin. It changes
-resolution only: TypeScript still reads the root `@types/node`.
+Development tools use the current `@types/node`. The runtime uses
+`@runtime-types/node`, an npm alias for the newest Node 20 declarations.
+The runtime TypeScript project resolves only that alias. The package check
+inspects the actual compiler inputs to catch newer declarations leaking in.
+Update the alias with the runtime floor and check alias updates manually.
 
 ## Pull requests
 

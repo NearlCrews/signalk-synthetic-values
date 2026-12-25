@@ -52,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The panel uses `signalk-nearlcrews-ui` 0.15.0, webpack 5.114.4, and
   webpack-cli 8.0.0. CI and release builds use npm 12.2.3.
+- Development checks use Node 26 declarations. The runtime still compiles
+  against Node 20 declarations, with a check that the two stay separate.
 - Dependency updates clear every advisory in the development tree, including
   critical ones in Vite and cross-spawn.
 - Scheduled checks moved to one workflow, so a quiet spell in the repository no

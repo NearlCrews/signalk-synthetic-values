@@ -165,40 +165,23 @@ if (relativeLinks.length > 0) {
       .join(', ')}.`
   );
 }
-// @types/node must describe the runtime floor this package advertises, not a
-// newer Node. Deriving the major from engines.node keeps the two in step: a
-// floor raise that forgets the types, or a types bump that outruns the floor,
-// fails here instead of quietly typechecking an API the Cerbo GX cannot run.
+// Keep the shipped code on the advertised Node API even when development
+// tooling needs newer declarations. Check actual compiler resolution too,
+// since a transitive reference could silently load both sets of globals.
 const engineFloorMajor = /(\d+)/.exec(packageJson.engines?.node ?? '')?.[1];
-if (engineFloorMajor === undefined) {
-  throw new Error('engines.node must declare a version floor.');
+const runtimeTypes = packageJson.devDependencies?.['@runtime-types/node'];
+if (!engineFloorMajor || !runtimeTypes?.startsWith(`npm:@types/node@^${engineFloorMajor}.`)) {
+  throw new Error('The runtime type alias must target the engines.node major.');
 }
-const typesNodeRange = packageJson.devDependencies?.['@types/node'];
-if (typeof typesNodeRange !== 'string' || !typesNodeRange.startsWith(`^${engineFloorMajor}.`)) {
+const { stdout: typeFiles } = await execFileAsync(process.execPath, [
+  'node_modules/typescript/bin/tsc',
+  '--listFilesOnly',
+]);
+const resolved = typeFiles.replaceAll('\\', '/');
+if (!resolved.includes('/@runtime-types/node/index.d.ts') || resolved.includes('/@types/node/')) {
   throw new Error(
-    `@types/node must be a ^${engineFloorMajor}.x range to match the engines.node floor, received ${String(typesNodeRange)}.`
+    'The runtime must compile with only the Node declarations for its minimum version.'
   );
-}
-
-// The test toolchain no longer starts on the runtime floor: Vitest 5, jsdom 30,
-// and jest-dom 7 all require Node 22 or newer, so the unit suite runs only on
-// Node 22 and newer. The official plugin workflow runs nothing on Node 20, so
-// floor coverage rests on ci.yml's node-20-runtime job, which runs the type
-// checks, the runtime build, and an import smoke on 20.18.
-//
-// Vitest declares an optional @types/node peer at Node 22 types or newer, which
-// the pinned major above cannot satisfy, so the manifest holds that peer at the
-// root pin for the Vitest packages. Without it npm refuses to resolve the tree.
-// It changes resolution only: TypeScript still reads the root @types/node.
-const vitestPackages = Object.keys(packageJson.devDependencies ?? {}).filter(
-  (name) => name === 'vitest' || name.startsWith('@vitest/')
-);
-for (const scope of vitestPackages) {
-  if (packageJson.overrides?.[scope]?.['@types/node'] !== '$@types/node') {
-    throw new Error(
-      `overrides["${scope}"]["@types/node"] must be "$@types/node" so npm resolves the Vitest peer on the Node ${engineFloorMajor} types.`
-    );
-  }
 }
 
 console.log(`Packed package passed: ${files.size} files in ${packResult.filename}.`);

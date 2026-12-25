@@ -4,6 +4,7 @@
     "rootDir": "./src",
     "jsx": "react-jsx",
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "typeRoots": ["./node_modules/@types", "./node_modules"],
     "types": ["react"],
     "module": "ESNext",
     "moduleResolution": "Bundler",

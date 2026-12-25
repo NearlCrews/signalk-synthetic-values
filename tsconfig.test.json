@@ -4,6 +4,7 @@
     "rootDir": ".",
     "jsx": "react-jsx",
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "typeRoots": ["./node_modules/@types", "./node_modules"],
     "types": ["node", "react", "react-dom", "vitest/globals"],
     "declaration": false,
     "declarationMap": false,

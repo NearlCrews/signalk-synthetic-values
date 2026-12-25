@@ -5,7 +5,12 @@
     "fixtures/browser/main.tsx",
     "fixtures/browser/vite.config.ts"
   ],
-  "ignoreDependencies": ["@types/express", "signalk-server", "@signalk/server-admin-ui"],
+  "ignoreDependencies": [
+    "@runtime-types/node",
+    "@types/express",
+    "signalk-server",
+    "@signalk/server-admin-ui"
+  ],
   "project": [
     "src/**/*.{ts,tsx}",
     "test/**/*.ts",
