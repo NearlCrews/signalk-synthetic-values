@@ -18,6 +18,19 @@ Once enabled under **Apps and Plugins, then Configuration**, the plugin replaces
 
 The panel bundles `signalk-nearlcrews-ui` 0.15.0. **Match Admin** follows an explicit host theme and otherwise stays Light; **Match device** follows the operating-system preference. **Light**, **Dark**, and **Night** are direct choices shared across panels using the library. Night styles only the panel, not the surrounding Admin chrome.
 
+## Source priorities
+
+Only change priorities after checking the combined reading and its confidence
+notifications against the raw sensors. Signal K uses the first source in a
+group while it publishes.
+
+1. Open **Data** → **Priorities** in Signal K Admin.
+2. Move `signalk-synthetic-values` to the top of each group where you want
+   the combined value to take priority.
+3. Review **Fallback after** for the raw sources. Choose how long to wait
+   before falling back if the combined output stops.
+4. Add a path override when a single path needs a different order, then save.
+
 ## Global options
 
 Top-level options live in `~/.signalk/plugin-config-data/signalk-synthetic-values.json`. The panel preserves valid values (and resets rejected out-of-range values to their default) but does not expose editors for them; edit the JSON file and restart Signal K to change them.
