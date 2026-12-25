@@ -130,10 +130,14 @@ function makeApp() {
   };
 }
 
+// Distinct sensor reports have their own timestamps, even in a synchronous burst.
+let sampleTime = Date.UTC(2026, 5, 23);
 function delta(context: string, $source: string, path: string, value: unknown) {
   return {
     context,
-    updates: [{ $source, timestamp: '2026-06-23T00:00:00.000Z', values: [{ path, value }] }],
+    updates: [
+      { $source, timestamp: new Date(sampleTime++).toISOString(), values: [{ path, value }] },
+    ],
   };
 }
 
@@ -1194,6 +1198,41 @@ describe('plugin: offset-corrected positions beside the raw ones', () => {
 });
 
 describe('sensor freshness and lifecycle', () => {
+  it('counts a synchronous replay once without losing later or distinct readings', async () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [{ path: 'p', minSources: 1 }]);
+    const packet = delta(h.app.selfContext, 'gps', 'p', 10);
+    h.fire(packet);
+    h.fire(structuredClone(packet));
+    expect(h.emitted).toHaveLength(1);
+    await Promise.resolve();
+    h.fire(packet);
+    h.fire(delta(h.app.selfContext, 'gps', 'p', 10));
+    expect(h.emitted).toHaveLength(3);
+    void plugin.stop();
+  });
+
+  it('does not let a duplicated callback confirm a rejected jump', () => {
+    const h = makeApp();
+    const plugin = PluginFactory(h.app);
+    start(plugin, [
+      {
+        path: 'p',
+        minSources: 1,
+        jumpRejection: { maxRate: 1, persistSamples: 2, persistMs: 5000 },
+      },
+    ]);
+    h.fire(delta(h.app.selfContext, 'gps', 'p', 10));
+    const packet = delta(h.app.selfContext, 'gps', 'p', 100);
+    h.fire(packet);
+    h.fire(structuredClone(packet));
+    expect(h.emitted.at(-1)?.updates[0].values[0].value).toBe(10);
+    h.fire(delta(h.app.selfContext, 'gps', 'p', 100));
+    expect(h.emitted.at(-1)?.updates[0].values[0].value).toBe(100);
+    void plugin.stop();
+  });
+
   it('keeps a configured lone source visible without listing every single-source path', () => {
     const h = makeApp();
     const plugin = PluginFactory(h.app);

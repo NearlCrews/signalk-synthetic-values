@@ -213,6 +213,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
   let availabilitySweep: ReturnType<typeof setInterval> | undefined;
   let unsubscribes: Unsubscribes = [];
   const skipped: SkippedPath[] = [];
+  let lastDelivery: { path: string; src: string; timestamp: string; value: unknown } | undefined;
 
   function refreshStatus(): void {
     // detectedCount only feeds the no-configured-paths message; skip the count
@@ -271,6 +272,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
     }
     emitter.clearNotifications('Synthetic Values stopped.', logObserveError);
     unsubscribes = [];
+    lastDelivery = undefined;
     registry.reset();
     emitter.reset();
     discovery.reset();
@@ -644,12 +646,36 @@ export default function createPlugin(app: ServerAPI): Plugin {
     app.debug(`observe error: ${message}`);
   }
 
-  function observePathValue(pv: unknown, src: string): void {
+  // Signal K 2.28 can announce the same new path on both buses. This attaches
+  // the subscription twice, delivering the same sample in consecutive calls.
+  // Only coalesce an exact replay within this turn. Never use sensor time
+  // to decide freshness, or discard a later report with a coarse timestamp.
+  function replayed(path: string, src: string, timestamp: unknown, value: unknown): boolean {
+    if (typeof timestamp !== 'string' || !timestamp) {
+      lastDelivery = undefined;
+      return false;
+    }
+    if (
+      lastDelivery?.path === path &&
+      lastDelivery.src === src &&
+      lastDelivery.timestamp === timestamp &&
+      lastDelivery.value === value
+    )
+      return true;
+    if (!lastDelivery)
+      queueMicrotask(() => {
+        lastDelivery = undefined;
+      });
+    lastDelivery = { path, src, timestamp, value };
+    return false;
+  }
+
+  function observePathValue(pv: unknown, src: string, timestamp: unknown): void {
     if (!isRecord(pv)) return;
     const path = pv.path;
     if (typeof path !== 'string' || !path || path !== path.trim()) return;
     try {
-      observeValue(path, pv.value, src);
+      if (!replayed(path, src, timestamp, pv.value)) observeValue(path, pv.value, src);
     } catch (error) {
       logObserveError(error);
     }
@@ -661,7 +687,7 @@ export default function createPlugin(app: ServerAPI): Plugin {
     if (typeof src !== 'string' || !src || isOwnSource(src) || !Array.isArray(update.values)) {
       return;
     }
-    for (const pv of update.values) observePathValue(pv, src);
+    for (const pv of update.values) observePathValue(pv, src, update.timestamp);
   }
 
   function observe(delta: unknown): void {

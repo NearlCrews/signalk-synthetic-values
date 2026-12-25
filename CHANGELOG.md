@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Repeated delivery of a sensor sample on Signal K 2.28 no longer counts
+  twice toward jump confirmation or emits the same result twice.
 - A rejected jump no longer extends the life of the previous reading. The
   plugin waits for confirmation before counting the new reading as fresh.
 - Duplicate gateways count once when a sensor goes quiet, including between
