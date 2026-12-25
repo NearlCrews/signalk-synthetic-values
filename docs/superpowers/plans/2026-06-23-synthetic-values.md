@@ -59,6 +59,7 @@ Read it for the reasoning behind the design, not for the instructions.
 ## Task 1: Project scaffold
 
 **Files:**
+
 - Create: `package.json`
 - Create: `tsconfig.json`
 - Create: `vitest.config.ts`
@@ -67,6 +68,7 @@ Read it for the reasoning behind the design, not for the instructions.
 - Create: `src/.gitkeep`, `test/.gitkeep`
 
 **Interfaces:**
+
 - Produces: an npm project that builds with `npm run build`, tests with `npm test`, and lints types with `npm run typecheck`.
 
 - [ ] **Step 1: Write `package.json`**
@@ -181,10 +183,12 @@ git commit -m "chore: scaffold plugin project (typescript, vitest, build scripts
 ## Task 2: Clock
 
 **Files:**
+
 - Create: `src/clock.ts`
 - Test: `test/clock.test.ts`
 
 **Interfaces:**
+
 - Produces: `interface Clock { now(): number }`, `const systemClock: Clock`.
 
 - [ ] **Step 1: Write the failing test**
@@ -237,10 +241,12 @@ git commit -m "feat: add injectable Clock"
 ## Task 3: Kind-aware distances (metrics)
 
 **Files:**
+
 - Create: `src/metrics.ts`
 - Test: `test/metrics.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `type Kind = 'scalar' | 'angular' | 'position' | 'other'`
   - `interface LatLon { latitude: number; longitude: number }`
@@ -380,10 +386,12 @@ git commit -m "feat: add kind-aware distance metrics (scalar, circular angular, 
 ## Task 4: Statistics primitives (combine internals)
 
 **Files:**
+
 - Create: `src/combine.ts`
 - Test: `test/combine-stats.test.ts`
 
 **Interfaces:**
+
 - Produces (exported for reuse and testing):
   - `function median(xs: number[]): number`
   - `function mean(xs: number[]): number`
@@ -521,10 +529,12 @@ git commit -m "feat: add statistics primitives (median, trimmed mean, circular m
 ## Task 5: Kind-aware outlier rejection
 
 **Files:**
+
 - Modify: `src/combine.ts`
 - Test: `test/combine-reject.test.ts`
 
 **Interfaces:**
+
 - Consumes: `median`, `mean` (Task 4); `distance`, `Kind`, `SampleValue`, `LatLon` (Task 3); `circularMeanRad` (Task 4).
 - Produces:
   - `function robustCenter(kind: Kind, values: SampleValue[]): SampleValue`
@@ -657,10 +667,12 @@ git commit -m "feat: add kind-aware whole-source outlier rejection with MAD-zero
 ## Task 6: The combine orchestrator
 
 **Files:**
+
 - Modify: `src/combine.ts`
 - Test: `test/combine.test.ts`
 
 **Interfaces:**
+
 - Consumes: everything in Tasks 3 to 5.
 - Produces:
   - `type CombineMethod = 'median' | 'trimmedMean' | 'mean'`
@@ -885,10 +897,12 @@ git commit -m "feat: add combine orchestrator with outcomes, divergence, and dis
 ## Task 7: Damping (jump rejection and slew limit)
 
 **Files:**
+
 - Create: `src/damping.ts`
 - Test: `test/damping.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Kind`, `SampleValue`, `LatLon`, `distance`, `geoDistance` (Task 3).
 - Produces:
   - `interface JumpConfig { maxRate: number; persistSamples: number; persistMs: number }`
@@ -1058,10 +1072,12 @@ git commit -m "feat: add optional jump rejection with re-acceptance and slew lim
 ## Task 8: Config types and validation
 
 **Files:**
+
 - Create: `src/config.ts`
 - Test: `test/config.test.ts`
 
 **Interfaces:**
+
 - Consumes: `CombineMethod` (Task 6); `JumpConfig` (Task 7).
 - Produces:
   - `interface PathConfig { path: string; method: CombineMethod; trimFraction: number; outlierRejection: boolean; madThreshold: number; rejectThreshold?: number; disagreeThreshold?: number; angularSpreadThreshold: number; angular: 'auto' | 'yes' | 'no'; includeSources?: string[]; excludeSources?: string[]; minSources: number; stalenessTimeoutMs: number; emitMinIntervalMs: number; jumpRejection?: JumpConfig; slewLimit?: number }`
@@ -1299,10 +1315,12 @@ git commit -m "feat: add config types and pure validateConfig"
 ## Task 9: Path classifier
 
 **Files:**
+
 - Create: `src/pathClassifier.ts`
 - Test: `test/pathClassifier.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Kind`, `SampleValue`, `LatLon` (Task 3); `PathConfig['angular']` mode (Task 8).
 - Produces:
   - `type MetadataLookup = (contextPrefixedPath: string) => { units?: string } | undefined`
@@ -1411,10 +1429,12 @@ git commit -m "feat: add path classifier with angular allowlist and rad-units ga
 ## Task 10: Registry
 
 **Files:**
+
 - Create: `src/registry.ts`
 - Test: `test/registry.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Clock` (Task 2); `SampleValue` (Task 3); `Sample` (Task 6).
 - Produces:
   - `class Registry { constructor(clock: Clock, maxSourcesPerPath: number); update(path: string, sourceRef: string, value: SampleValue, ts: number): void; fresh(path: string, stalenessMs: number): Sample[]; reset(): void }`
@@ -1547,10 +1567,12 @@ git commit -m "feat: add per-path per-source registry with staleness and source 
 ## Task 11: Discovery
 
 **Files:**
+
 - Create: `src/discovery.ts`
 - Test: `test/discovery.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `interface DetectedPath { path: string; sources: string[] }`
   - `class Discovery { observe(path: string, sourceRef: string): void; detected(): DetectedPath[]; reset(): void }`
@@ -1639,10 +1661,12 @@ git commit -m "feat: add discovery of multi-source paths"
 ## Task 12: Status narration
 
 **Files:**
+
 - Create: `src/status.ts`
 - Test: `test/status.test.ts`
 
 **Interfaces:**
+
 - Consumes: `CombineResult`, `Outcome` (Task 6).
 - Produces:
   - `function pathStatus(path: string, result: CombineResult, sourceLabel: string, effectiveMin: number, prioritySet: boolean): string`
@@ -1764,10 +1788,12 @@ git commit -m "feat: add status narration strings"
 ## Task 13: Emitter
 
 **Files:**
+
 - Create: `src/emitter.ts`
 - Test: `test/emitter.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Clock` (Task 2); `SampleValue`, `LatLon` (Task 3).
 - Produces:
   - `interface EmitApp { handleMessage(id: string, delta: unknown): void }`
@@ -1880,10 +1906,12 @@ git commit -m "feat: add rate-limited emitter setting bare \$source"
 ## Task 14: Schema
 
 **Files:**
+
 - Create: `src/schema.ts`
 - Test: `test/schema.test.ts`
 
 **Interfaces:**
+
 - Consumes: `DetectedPath` (Task 11).
 - Produces:
   - `function buildSchema(detected: () => DetectedPath[]): object` (returns a JSON Schema object; never throws, returns the static schema if `detected()` throws)
@@ -1984,10 +2012,12 @@ git commit -m "feat: add dynamic never-throwing schema with detected-path hints"
 ## Task 15: Plugin integration
 
 **Files:**
+
 - Create: `src/index.ts`
 - Test: `test/index.test.ts`
 
 **Interfaces:**
+
 - Consumes: every module above.
 - Produces: the default-exported Signal K plugin factory `(app) => Plugin`.
 
@@ -2293,6 +2323,7 @@ git commit -m "feat: wire plugin lifecycle, observe loop, REST route, and status
 ## Task 16: Packaging, CI, and docs
 
 **Files:**
+
 - Create: `LICENSE`
 - Create: `README.md`
 - Create: `CHANGELOG.md`
@@ -2301,6 +2332,7 @@ git commit -m "feat: wire plugin lifecycle, observe loop, REST route, and status
 - Modify: `package.json` (set `signalk.screenshots` once images exist)
 
 **Interfaces:**
+
 - Produces: a publishable, App-Store-compliant package skeleton. No runtime code change.
 
 - [ ] **Step 1: Add the Apache-2.0 LICENSE**
@@ -2366,7 +2398,7 @@ git commit -m "chore: add license, docs, plugin-ci, and packaging metadata"
 
 ## Self-Review
 
-**Spec coverage**
+### Spec coverage
 
 | Spec section | Task |
 | --- | --- |

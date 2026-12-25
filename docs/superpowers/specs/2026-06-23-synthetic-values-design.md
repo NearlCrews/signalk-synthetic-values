@@ -49,7 +49,7 @@ The plugin is TypeScript, compiled to `dist/`, and ships as a standard Signal K
 node-server plugin. It is built from small, single-purpose modules. The
 Signal-K-facing modules are thin; the math is pure and isolated for testing.
 
-```
+```text
 index.js                 module.exports = require('./dist/index.js')  (entry)
 src/
   index.ts               plugin factory: lifecycle, handler registration, REST route, wiring
@@ -222,7 +222,7 @@ sources a real boat has:
 `angular: auto` resolves to angular only when the path is on a known-circular
 allowlist AND its metadata units are exactly `'rad'`:
 
-```
+```text
 navigation.headingTrue, navigation.headingMagnetic,
 navigation.courseOverGroundTrue, navigation.courseOverGroundMagnetic,
 environment.wind.angleApparent, environment.wind.angleTrueWater,
@@ -342,7 +342,7 @@ standalone `diverged` boolean; divergence is the `diverged` outcome.
 
 ## 10. Data flow
 
-```
+```text
 all deltas
   -> registerDeltaInputHandler (registered this start())
        -> observe(delta):
@@ -500,7 +500,7 @@ Pure modules carry the bulk of the coverage:
 
 ## 19. Project layout
 
-```
+```text
 signalk-synthetic-values/
   index.js
   package.json

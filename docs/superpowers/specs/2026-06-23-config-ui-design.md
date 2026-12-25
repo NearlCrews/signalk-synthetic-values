@@ -39,7 +39,7 @@ A React panel rendered inside the Signal K admin UI, following the sibling patte
 
 ### 3.2 File layout
 
-```
+```text
 src/configpanel/
   index.tsx                    re-export of PluginConfigurationPanel
   PluginConfigurationPanel.tsx composition root: { configuration, save } props, theme provider, layout
@@ -159,6 +159,7 @@ Each state reads by a distinct token family AND carries text, so the night-red t
 ## Appendix A: verified mechanics facts
 
 Confirmed against the sibling repos and signalk-server source:
+
 - The admin UI passes only `{ configuration, save }` to the federated `./PluginConfigurationPanel`; `save()` resolves with no value, so success is confirmed by polling.
 - Plugin routers mount at `/plugins/<id>` with no auth middleware by default; `addAdminMiddleware`/`addAdminWriteMiddleware`/`addWriteMiddleware` exist if a write route is ever added.
 - The `signalk-plugin-configurator` keyword plus the fixed `./PluginConfigurationPanel` expose name is the entire wiring contract; no `signalk` manifest entry is required.
