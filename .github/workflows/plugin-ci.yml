@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   plugin-ci:
-    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@40e02eadf761d77fa20ae4df453c20ed80e6941e # master 2026-12-05
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@57e9dc5058a57449a9b904630bc45685e93e866c # master 2026-12-23
     with:
       build-command: npm run build
       test-command: npm test
